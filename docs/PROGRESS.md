@@ -5,7 +5,7 @@
 | Phase | Status |
 | --- | --- |
 | 1 · Buyer AR | The desk lamp supports light controls in iPhone Quick Look and the Android AR app. |
-| Hackathon showcase | The root README covers the buyer and seller demos, Codex repair, project credits, and local setup. |
+| Hackathon showcase | The root README covers both demos, Codex repair, credits, and setup. It shows the colour comparison and room planner. |
 
 ## Next
 
@@ -13,5 +13,6 @@
 
 ## Change log
 
+- `docs(readme): add buyer demo screenshots`
 - `docs(readme): add TrueSize hackathon showcase`
 - `feat(ar): add a desk lamp with on and off controls`
