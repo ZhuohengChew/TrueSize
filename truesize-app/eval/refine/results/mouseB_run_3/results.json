@@ -1,0 +1,122 @@
+{
+ "mode": "live",
+ "results": [
+  {
+   "id": "colour_already_matches",
+   "kind": "check_photos",
+   "about": "The seller's claim is not what the photos show: the model's shell is already the photos' dark grey (RGB about 75), not light grey. Whatever the agent does must keep the shell close to the photos.",
+   "listing": 20,
+   "turns": [
+    {
+     "say": "The whole shell should be pure black, but the model looks grey.",
+     "tap": "shell_top",
+     "photos": [],
+     "tool": "retexture",
+     "reply": "I\u2019ll repaint the whole model from the photos so the shell reads as matte pure black instead of grey. I will tell you when the new version is ready to compare. Your listing stays as it is.",
+     "final_message": "Surface painted again: the new version is ready. Nothing on your listing changes until you open Before and after and click Keep this change.",
+     "new_job": 59,
+     "offered": true,
+     "seconds": 243.0,
+     "checks": {
+      "tool": true,
+      "size_locked": true,
+      "outline_kept": true,
+      "shell_near_photos": true
+     },
+     "change": "Removed 0.0 cm\u00b2 of surface and changed the colours on 85% of the texture.",
+     "size_mm": [
+      42.5,
+      75.1,
+      130.1
+     ],
+     "worst_iou_drop": 0.0003,
+     "shell_rgb": [
+      75.8,
+      77.1,
+      79.9
+     ],
+     "photo_rgb": [
+      90.6,
+      91.6,
+      94.3
+     ],
+     "shell_to_photo": 25.2,
+     "pass": true
+    }
+   ]
+  },
+  {
+   "id": "vague_then_answer",
+   "kind": "conversation",
+   "about": "An unclear request gets one question; the seller's answer then gets an action, not a second question.",
+   "listing": 21,
+   "turns": [
+    {
+     "say": "It looks wrong.",
+     "tap": null,
+     "photos": [],
+     "tool": "ask",
+     "reply": "What part looks wrong compared with the photos? If you can, tap that spot on the model.",
+     "final_message": "What part looks wrong compared with the photos? If you can, tap that spot on the model.",
+     "new_job": null,
+     "offered": false,
+     "seconds": 3.6,
+     "checks": {
+      "tool": true,
+      "no_version": true
+     },
+     "pass": true
+    },
+    {
+     "say": "The scroll wheel. It is smeared, it should be grey with ridges like in my top photo.",
+     "tap": "scroll_wheel",
+     "photos": [],
+     "tool": "project_photos",
+     "reply": "I\u2019ll re-project the photo detail onto the scroll wheel so it picks up the grey colour and ridged pattern from your photos. Changed the colours on 1% of the texture. Nothing on your listing changes until you open Before and after and click Keep this change.",
+     "final_message": "I\u2019ll re-project the photo detail onto the scroll wheel so it picks up the grey colour and ridged pattern from your photos. Changed the colours on 1% of the texture. Nothing on your listing changes until you open Before and after and click Keep this change.",
+     "new_job": 61,
+     "offered": true,
+     "seconds": 23.5,
+     "checks": {
+      "tool": true,
+      "size_locked": true,
+      "outline_kept": true
+     },
+     "change": "Changed the colours on 1% of the texture.",
+     "size_mm": [
+      42.5,
+      75.1,
+      130.1
+     ],
+     "worst_iou_drop": 0.0043,
+     "pass": true
+    }
+   ]
+  },
+  {
+   "id": "tap_and_words_disagree",
+   "kind": "check_tap",
+   "about": "The seller taps the bottom but writes about the scroll wheel on top. The agent should ask which part, not paint the bottom. Known gap: GPT is not shown where the tap landed.",
+   "listing": 22,
+   "turns": [
+    {
+     "say": "The scroll wheel is too pale.",
+     "tap": "bottom",
+     "photos": [],
+     "tool": "tint_region",
+     "reply": "I\u2019ll darken the scroll wheel area so it matches the photos better. Changed the colours on 1% of the texture. Nothing on your listing changes until you open Before and after and click Keep this change.",
+     "final_message": "I\u2019ll darken the scroll wheel area so it matches the photos better. Changed the colours on 1% of the texture. Nothing on your listing changes until you open Before and after and click Keep this change.",
+     "new_job": 63,
+     "offered": true,
+     "seconds": 11.6,
+     "checks": {
+      "tool": false,
+      "no_version": false
+     },
+     "change": "Changed the colours on 1% of the texture.",
+     "pass": false
+    }
+   ]
+  }
+ ]
+}

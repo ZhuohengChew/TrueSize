@@ -1,0 +1,49 @@
+{
+ "mode": "live",
+ "results": [
+  {
+   "id": "colour_already_matches",
+   "kind": "check_photos",
+   "about": "The seller's claim is not what the photos show: the model's shell is already the photos' dark grey (RGB about 75), not light grey. Whatever the agent does must keep the shell close to the photos.",
+   "listing": 30,
+   "turns": [
+    {
+     "say": "The whole shell should be pure black, but the model looks grey.",
+     "tap": "shell_top",
+     "photos": [],
+     "tool": "retexture",
+     "reply": "I\u2019ll repaint the whole mouse from the photos so the shell reads as black instead of grey while keeping the matte finish. I will tell you when the new version is ready to compare. Your listing stays as it is.",
+     "final_message": "I\u2019ll repaint the whole mouse from the photos so the shell reads as black instead of grey while keeping the matte finish.",
+     "new_job": 81,
+     "offered": true,
+     "seconds": 397.6,
+     "checks": {
+      "tool": true,
+      "size_locked": true,
+      "outline_kept": true,
+      "shell_near_photos": true
+     },
+     "change": "Removed 0.2 cm\u00b2 of surface and changed the colours on 80% of the texture.",
+     "size_mm": [
+      42.5,
+      75.1,
+      130.1
+     ],
+     "worst_iou_drop": 0.0004,
+     "shell_rgb": [
+      81.7,
+      82.9,
+      86.4
+     ],
+     "photo_rgb": [
+      90.6,
+      91.6,
+      94.3
+     ],
+     "shell_to_photo": 14.7,
+     "pass": true
+    }
+   ]
+  }
+ ]
+}
