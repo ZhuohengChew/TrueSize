@@ -50,6 +50,7 @@ class Request:
     iou: dict = field(default_factory=dict)  # current outline match per view
     history: list[dict] = field(default_factory=list)  # earlier turns: {"role", "text"}
     tried: list[str] = field(default_factory=list)  # tools already used for this request
+    scan: bool = False  # the model is the seller's 3D scan: Codex edits run on this computer (app/codex_local.py)
 
 
 @dataclass
@@ -88,6 +89,15 @@ def has(text: str, *words) -> bool:
 
 
 TAP_FIRST = "Tap the part on the model first, so I know where to make the change."
+
+
+def codex_for_scan(r: Request) -> Plan:
+    """A 3D scan: a change no fixed operation covers goes to Codex, which writes and checks a script on this
+    computer (no GPU, no live GPT needed). The scan keeps its size."""
+    return Plan("codex_edit", "Asking Codex to write a script that makes this change on your scan. It takes a few "
+                "minutes.", {"spec": {"part": r.tapped_where or "", "change": r.message,
+                                      "done_when": "The change is made, nothing else moves, and the scan keeps its size.",
+                                      "photos": []}})
 
 
 def by_rule(r: Request) -> Plan:
@@ -152,6 +162,8 @@ def by_rule(r: Request) -> Plan:
             return Plan("ask", TAP_FIRST)
         return Plan("smooth_region", "Smoothing the area you tapped.", {"radius_mm": r.radius_mm})
     if has(t, "missing", "not there", "lost", "disappeared", "gone"):
+        if r.scan:  # nothing to rebuild a scan from: Codex adds or closes the part
+            return codex_for_scan(r)
         if not tapped:
             return Plan("ask", "Tap where the missing part should be, so I know which part to bring back.")
         if "rerun_prepared" in r.tried:
@@ -175,11 +187,15 @@ def by_rule(r: Request) -> Plan:
         return Plan("scale_region", f"Making the part you tapped {mm:g} mm {'bigger' if grow else 'smaller'}.",
                     {"mm": sign * mm, "axis": "normal", "radius_mm": r.radius_mm})
     if has(t, "add", "needs a", "should have"):
+        if not tapped and r.scan:
+            return codex_for_scan(r)
         if not tapped:
             return Plan("ask", "Tap where the part should go, and say its size, for example \"a 8 mm round button\".")
         kind = "cylinder" if has(t, "round", "button", "knob", "foot", "feet", "leg", "dial", "wheel") else "box"
         return Plan("add_primitive", f"Adding a {'round' if kind == 'cylinder' else 'square'} part where you tapped.",
                     {"kind": kind, "size_mm": mm or 8.0, "depth_mm": (mm or 8.0) / 2})
+    if r.scan and "?" not in t:  # any other change to a scan: Codex writes it
+        return codex_for_scan(r)
     return Plan("ask", "What should change? Tap the spot on the model and say what is wrong, for example "
                 "\"the base should be flat\" or \"make this knob stand out 1 mm\".")
 
@@ -295,7 +311,7 @@ def guard(p: Plan, r: Request) -> Plan:
 
     if p.tool not in TOOLS:
         return reject(f"Unknown tool '{p.tool}'")
-    if p.tool == "codex_edit" and not base.live():
+    if p.tool == "codex_edit" and not base.live() and not r.scan:
         return reject("Codex edits need live mode")
     if p.tool in NEEDS_POINT and r.point is None:
         return Plan("ask", TAP_FIRST, source=p.source, tokens=p.tokens)

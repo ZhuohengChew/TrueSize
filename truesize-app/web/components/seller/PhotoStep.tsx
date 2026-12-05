@@ -2,13 +2,15 @@
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useDemoMode, warmDemo } from "@/lib/demo";
-import { send, useApi, type PhotoCheck, type SellerPhoto, type SellerProduct } from "@/lib/api";
+import { getJson, send, useApi, type PhotoCheck, type SellerPhoto, type SellerProduct } from "@/lib/api";
 import Link from "next/link";
-import { cm } from "@/lib/format";
+import { cm, sizeLine } from "@/lib/format";
+import { useDevice } from "@/lib/scanApp";
 import { VIEW_NAME, type View } from "@/lib/sides";
-import { CameraIcon, CardIcon, CheckIcon, SheetIcon, TrashIcon, UploadIcon } from "../icons";
+import { CameraIcon, CardIcon, CheckIcon, ScanIcon, SheetIcon, TrashIcon, UploadIcon } from "../icons";
 import Orbit from "./Orbit";
 import PhotoTips from "./PhotoTips";
+import ScanSheet from "./ScanSheet";
 import { LoadState, Notice, SellerShell } from "./Steps";
 
 /** Upload one view's photo; the backend checks it and returns the product. colour: a colour variant's id. */
@@ -144,6 +146,33 @@ function YourPhotos({ sides, extra }: { sides: SellerPhoto[]; extra: SellerPhoto
   );
 }
 
+/** The model is the seller's 3D scan: what it measured against the typed size, in place of the photo strip. */
+function YourScan({ p }: { p: SellerProduct }) {
+  const c = p.scan!;
+  return (
+    <section aria-label="Your 3D scan" className="rounded-2xl bg-surface p-4 ring-1 ring-inset ring-card-line">
+      <h2 className="mb-3 text-[17px] font-bold">Your 3D scan</h2>
+      <div className="flex gap-3">
+        <div className="grid aspect-square w-28 shrink-0 place-items-center overflow-hidden rounded-xl bg-page text-ink sm:w-36">
+          {p.cover_url
+            // eslint-disable-next-line @next/next/no-img-element -- the listing's cover, made from the scan when there are no photos
+            ? <img src={p.cover_url} alt="" className="h-full w-full object-cover" />
+            : <ScanIcon size={40} />}
+        </div>
+        <div className="min-w-0">
+          {c.match === true && <p className="flex items-center gap-1.5 text-[15px] font-bold text-ok-text"><CheckIcon size={16} strokeWidth={2.8} />Matches your size</p>}
+          {c.match === false && <p className="text-[15px] font-bold text-bad">Sizes differ</p>}
+          {c.match == null && <p className="text-[15px] font-bold">Measured</p>}
+          <dl className="mt-1.5 grid grid-cols-[auto_auto] justify-start gap-x-3 gap-y-0.5 text-[13px]">
+            <dt className="text-muted">Scan</dt><dd className="num font-semibold">{sizeLine(c.scan_mm)}</dd>
+            {c.typed_mm && <><dt className="text-muted">Typed</dt><dd className="num font-semibold">{sizeLine(c.typed_mm)}</dd></>}
+          </dl>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /** The optional size photo (SizeStep): a card or A4 sheet on the floor measured the width. Status words only. */
 function SizeSlot({ product, onChange }: { product: SellerProduct; onChange: (p: SellerProduct) => void }) {
   const [busy, setBusy] = useState(false);
@@ -220,9 +249,19 @@ export default function PhotoStep() {
   const [fresh, setFresh] = useState<SellerProduct | null>(null);
   const [starting, setStarting] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [scanSheet, setScanSheet] = useState(false);
+  const device = useDevice();
   // the page stays alive while hidden (cacheComponents); drop the last upload's copy when the seller leaves,
   // so photos taken on the camera page show when they come back (useApi fetches again)
-  useEffect(() => () => { setFresh(null); setStarting(false); setFailure(null); }, []);
+  useEffect(() => () => { setFresh(null); setStarting(false); setFailure(null); setScanSheet(false); }, []);
+  // back from the TrueSize Scan app (or another tab): show the scan it sent
+  useEffect(() => {
+    const back = () => {
+      if (document.visibilityState === "visible") getJson<SellerProduct>(`/api/seller/products/${id}`).then(setFresh, () => {});
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [id]);
   const p = fresh ?? data;
   if (!p) return <LoadState loading={loading} error={error} onRetry={reload} />;
 
@@ -237,33 +276,54 @@ export default function PhotoStep() {
     } catch (e) { setFailure((e as Error).message); setStarting(false); }
   };
   const sides = p.photos.filter(x => x.required), extra = p.photos.filter(x => !x.required);
+  const scanned = !!p.scan && !!p.model && !generating;
   // the bar shows once it has something to do: building, ready to build, or the photos are in and something else is missing
-  const bar = generating || p.can_generate || sides.every(x => x.url);
+  const bar = !scanned && (generating || p.can_generate || sides.every(x => x.url));
+  // the scan runs on a LiDAR iPhone: there the tile opens the app, on a laptop a QR code; Android has no Object Capture
+  const scanTile = device !== "android";
+  const tile = "flex h-[84px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-surface text-[14px] font-bold ring-inset hover:ring-ink";
 
   return (
     <SellerShell current="photos" product={p} title="Product photos" sub="Step 2 of 4">
-      {/* two ways in; the camera is the suggested one */}
-      <nav aria-label="Add the photos" className="grid grid-cols-2 gap-2 sm:max-w-sm">
+      {/* the ways in; the camera is the suggested one, unless the model is already a scan */}
+      <nav aria-label="Add the photos" className={`grid gap-2 ${scanTile ? "grid-cols-3 sm:max-w-md" : "grid-cols-2 sm:max-w-sm"}`}>
         {([
-          { href: `/seller/${p.id}/capture`, Icon: CameraIcon, title: "Camera", label: "Take the photos with the camera", main: true },
+          { href: `/seller/${p.id}/capture`, Icon: CameraIcon, title: "Camera", label: "Take the photos with the camera", main: !scanned },
           { href: `/seller/${p.id}/upload`, Icon: UploadIcon, title: "Upload", label: "Upload photos you already have", main: false },
         ]).map(({ href, Icon, title, label, main }) => (
           <Link key={title} href={href} aria-label={label}
-            className={`flex h-[84px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-surface text-[14px] font-bold ring-inset hover:ring-ink ${main ? "text-brand ring-[1.5px] ring-brand" : "ring-1 ring-card-line"}`}>
+            className={`${tile} ${main ? "text-brand ring-[1.5px] ring-brand" : "ring-1 ring-card-line"}`}>
             <Icon size={24} />
             <span className={main ? "text-brand" : "text-ink"}>{title}</span>
           </Link>
         ))}
+        {/* a sheet, not the bare app link: without the app installed, Safari only says "the address is invalid" */}
+        {scanTile && (
+          <button type="button" onClick={() => setScanSheet(true)} aria-label="Scan it in 3D" className={`${tile} ring-1 ring-card-line`}>
+            <ScanIcon size={24} /><span>3D scan</span>
+          </button>)}
       </nav>
+      <ScanSheet productId={p.id} open={scanSheet} onClose={() => setScanSheet(false)} device={device}
+        onUploaded={d => { setFresh(d); setScanSheet(false); }} />
 
-      <YourPhotos sides={sides} extra={extra} />
+      {scanned ? (
+        <>
+          <YourScan p={p} />
+          {/* photos added after a scan stay visible, and can still become the model (Use photos, below) */}
+          {sides.some(x => x.url) && <YourPhotos sides={sides} extra={extra} />}
+        </>
+      ) : (
+        <>
+          <YourPhotos sides={sides} extra={extra} />
 
-      <section className="rounded-2xl bg-surface p-4 ring-1 ring-inset ring-card-line">
-        <h2 className="mb-3 text-[17px] font-bold">Good photos</h2>
-        <PhotoTips compact />
-      </section>
+          <section className="rounded-2xl bg-surface p-4 ring-1 ring-inset ring-card-line">
+            <h2 className="mb-3 text-[17px] font-bold">Good photos</h2>
+            <PhotoTips compact />
+          </section>
 
-      <SizeSlot product={p} onChange={setFresh} />
+          <SizeSlot product={p} onChange={setFresh} />
+        </>
+      )}
 
       {failure && <Notice tone="error">{failure}</Notice>}
       {generating && <Notice tone="info">A 3D model is being generated for this listing. New photos are used the next time you generate.</Notice>}
@@ -271,6 +331,21 @@ export default function PhotoStep() {
         <Notice tone="warn">The 3D generator is offline right now. You can still start: your job waits in the queue and begins when the generator comes back.</Notice>
       )}
 
+      {scanned && (
+        <div className="sticky bottom-0 -mx-3 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface px-4 py-3 sm:mx-0 sm:rounded-2xl sm:border sm:border-card-line">
+          <p className={`flex items-center gap-2 text-sm font-semibold ${p.scan!.match === false ? "text-bad" : "text-ok-text"}`}>
+            {p.scan!.match === false ? "Sizes differ" : <><CheckIcon size={16} />3D model ready</>}
+          </p>
+          <div className="flex gap-2">
+            {p.can_generate && (
+              <button onClick={start} disabled={starting} className="h-12 rounded-xl border border-line px-4 text-sm font-semibold hover:border-ink disabled:opacity-45">
+                {starting ? "Starting…" : "Use photos"}
+              </button>
+            )}
+            <Link href={`/seller/${p.id}/review`} className="grid h-12 place-items-center rounded-xl bg-brand px-6 text-sm font-bold text-white hover:bg-brand-dark">Review</Link>
+          </div>
+        </div>
+      )}
       {bar && <div className="sticky bottom-0 -mx-3 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface px-4 py-3 sm:mx-0 sm:rounded-2xl sm:border sm:border-card-line">
         <div className="min-w-0 text-sm">
           {p.missing.length

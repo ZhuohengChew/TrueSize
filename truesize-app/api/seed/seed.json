@@ -88,6 +88,17 @@
       "finish": "matte",
       "stated_mm": [153.0, 102.0, 61.0],
       "description": "Xbox Wireless Controller with a colour-shifting blue-purple finish and purple swirl grips. Every controller's grip swirl is a little different.\n\n- Works with Xbox Series X|S, Xbox One, Windows PC, Android and iOS\n- Xbox Wireless and Bluetooth, with a quick switch between paired devices\n- Hybrid D-pad, textured triggers, bumpers and grips\n- Share button for screenshots and clips\n- 3.5 mm stereo headset jack, USB-C port\n- Runs on two AA batteries (up to 40 hours)\n- Button remapping in the Xbox Accessories app\n- Size: 153 x 102 x 61 mm\n\nUse \"View in your room\" to place it on your desk at its real size before you buy."
+    },
+    {
+      "key": "desk_lamp",
+      "title": "Coral architect desk lamp",
+      "category": "Lighting",
+      "price": 89.0,
+      "finish": "matte",
+      "stated_mm": [596.6, 216.1, 553.7],
+      "glb_already_sized": true,
+      "description": "A coral desk lamp with a jointed arm, round base and warm bulb. The model includes the cord. On iPhone, choose View in your room and place the lamp on a table. Open the AR configuration control, then choose Light → On or Off to switch the bulb and its tabletop glow. In the Android app, use the light button.",
+      "credit": "Desk Lamp model and cover by Grab3D (CC0 1.0): https://grab3d.com/models/furniture/desk-lamp/"
     }
   ]
 }

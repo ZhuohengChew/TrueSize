@@ -27,7 +27,11 @@ class TrueSizeReport:
 
 
 def _load(path) -> trimesh.Trimesh:
-    s = trimesh.load(path)
+    return as_mesh(trimesh.load(path), path)
+
+
+def as_mesh(s, path="the file") -> trimesh.Trimesh:
+    """One mesh from what trimesh loaded: a scene with one part keeps its texture, several parts are merged."""
     if not isinstance(s, trimesh.Scene):
         return s
     if not s.geometry:

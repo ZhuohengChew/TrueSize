@@ -1,13 +1,14 @@
 "use client";
 import Link from "next/link";
 import type { SellerProduct } from "@/lib/api";
+import { sizeLine } from "@/lib/format";
 import { Notice } from "./Steps";
 
 const BY: Record<string, string> = { gpt: "GPT", mock: "the built-in rules (mock mode)", rules: "the built-in rules" };
 
 /** What the quality check decided, and the one thing the seller must do about it, if anything. */
-export default function QaNotice({ p, busy, onConfirmSize }: {
-  p: SellerProduct; busy?: boolean; onConfirmSize?: () => void;
+export default function QaNotice({ p, busy, onConfirmSize, onUseScanSize }: {
+  p: SellerProduct; busy?: boolean; onConfirmSize?: () => void; onUseScanSize?: () => void;
 }) {
   const qa = p.qa, job = p.job;
   if (!qa) return null;
@@ -23,6 +24,26 @@ export default function QaNotice({ p, busy, onConfirmSize }: {
         <Link href={`/seller/${p.id}/photos`} className="mt-3 inline-grid h-12 place-items-center rounded-xl bg-brand px-5 text-sm font-bold text-white hover:bg-brand-dark">
           Retake the {qa.action.view} photo
         </Link>
+      </Notice>
+    );
+  }
+  // the model is a 3D scan at the size it measured: the typed size changes to match it, or the product is scanned again
+  if (p.status === "needs_action" && qa.decision === "flag" && p.scan) {
+    return (
+      <Notice tone="warn">
+        <b>Sizes differ</b>
+        <span className="mt-1 grid grid-cols-[auto_auto] justify-start gap-x-3 text-sm">
+          <span className="text-muted">3D scan</span><span className="num font-semibold">{sizeLine(p.scan.scan_mm)}</span>
+          {p.scan.typed_mm && <><span className="text-muted">Typed</span><span className="num font-semibold">{sizeLine(p.scan.typed_mm)}</span></>}
+        </span>
+        <span className="mt-3 flex flex-wrap gap-2">
+          {onUseScanSize && (
+            <button onClick={onUseScanSize} disabled={busy} className="h-12 rounded-xl bg-brand px-5 text-sm font-bold text-white hover:bg-brand-dark disabled:opacity-50">
+              Use the scan&apos;s size
+            </button>
+          )}
+          <Link href={`/seller/${p.id}/photos`} className="grid h-11 place-items-center rounded-xl border border-line bg-surface px-4 text-sm font-semibold hover:border-ink">Scan again</Link>
+        </span>
       </Notice>
     );
   }

@@ -52,7 +52,9 @@ def claim(s: Session = Depends(get_session)):
     skip = set(info.get("skip_views") or [])
     if not config.SEND_TOP_PHOTO and job.kind != "codex_edit" and not info.get("send_top_photo"):
         skip.add("top")  # Codex compares with every photo and pastes none; a job may ask for the top photo itself
-    stated = jobs.stated_mm(p, s.get(Variant, job.variant_id) if job.variant_id else None)
+    parent = s.get(Job, job.parent_job_id) if job.parent_job_id else None
+    stated = jobs.fit_size(s, p, parent) if parent is not None and parent.raw_path \
+        else jobs.stated_mm(p, s.get(Variant, job.variant_id) if job.variant_id else None)
     out = {
         "job_id": job.id, "product_id": p.id, "seed": job.seed, "attempt": job.attempt,
         "settings": jobs.job_settings(job),

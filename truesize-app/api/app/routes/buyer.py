@@ -9,7 +9,7 @@ from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
 from sqlmodel import Session, col, func, select
 
-from .. import config, jobs, refine, size_check, storage
+from .. import config, jobs, refine, scan, size_check, storage
 from ..agents import base as agent_base
 from ..agents import fit_assistant, plan_reader
 from ..db import get_session
@@ -33,6 +33,18 @@ BADGES = {
     "stated": {
         "label": "Seller-stated size",
         "short": "The size comes from the seller and could not be checked.",
+    },
+}
+
+# when the model is the seller's 3D scan (app/scan.py): the scan is the measurement, nothing was resized
+SCAN_BADGES = {
+    "verified": {
+        "label": "TrueSize Verified",
+        "short": "Measured by a 3D scan (LiDAR). It matches the seller's stated size.",
+    },
+    "stated": {
+        "label": "Seller-stated size",
+        "short": "The seller's 3D scan measured a different size from the one stated.",
     },
 }
 
@@ -93,14 +105,18 @@ def get_product(product_id: int, s: Session = Depends(get_session)):
     variants = s.exec(select(Variant).where(Variant.product_id == p.id).order_by(col(Variant.id))).all()
     qa = jobs.latest_report(s, p.id)
     measured = size_check.summary(s, p, with_photo=False)
-    shown = size_check.shown_badge(p.badge, measured)
+    scanned = scan.summary(s, p)
+    shown = p.badge if scanned else size_check.shown_badge(p.badge, measured)
     return {
         "id": p.id, "title": p.title, "category": p.category, "price": p.price, "sold": p.sold,
         "stock": p.stock, "description": p.description, "finish": p.finish,
         "cover_url": storage.url(p.cover_path),
         "stated_mm": [p.length_mm, p.width_mm, p.height_mm] if p.length_mm else None,
         "badge": shown,
-        "badge_info": BADGES.get(shown or ""),
+        "badge_info": (SCAN_BADGES if scanned else BADGES).get(shown or ""),
+        # "scan" when the 3D model is the seller's LiDAR scan at its measured size, else None
+        "measured_by": "scan" if scanned else None,
+        "scan": None if not scanned else {k: scanned[k] for k in ("scan_mm", "typed_mm", "match", "tolerance")},
         # the seller's optional card or A4 photo: the width measured on the floor against the typed size
         "size_check": measured,
         # no swatch picked: the colour of the front photo, as the seller's colour picker says

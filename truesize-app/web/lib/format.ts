@@ -19,5 +19,8 @@ export const WDH = ["Width", "Depth", "Height"] as const;
 
 export const pct = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(1)}%`;
 
-/** Small items are tried on a desk, large ones on the floor. */
-export const surfaceFor = (lengthMm: number) => (lengthMm < 450 ? "desk or table" : "floor");
+/** A lamp's cord can make its measured length much larger than its base. */
+export const surfaceFor = (lengthMm: number, category: string) => {
+  if (category === "Lighting") return "table or floor";
+  return lengthMm < 450 ? "desk or table" : "floor";
+};

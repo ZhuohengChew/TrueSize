@@ -14,7 +14,7 @@ from .geometry.true_size import TrueSizeReport, badge_for, true_size
 from .models import AgentEvent, Job, ModelAsset, Photo, Product, QAReport, Variant, WorkerSeen, now
 
 WORKER_STATES = ["claimed", "cutout", "shape", "texture"]  # the worker owns the job in these states
-ACTIVE = ["queued", *WORKER_STATES, "uploaded", "scaling", "qa"]
+ACTIVE = ["queued", *WORKER_STATES, "uploaded", "scaling", "qa", "codex"]  # codex: a Codex edit on this computer
 DONE = ["ready", "needs_retake", "failed"]
 
 # what the seller sees for each state
@@ -89,6 +89,10 @@ def requeue_stale(s: Session):
             s.add(job)
             log(s, "pipeline", "Generator went silent; job returned to the queue", job.product_id, job.id)
     s.commit()
+    # a Codex edit on this computer that stopped beating (the server restarted mid-edit) cannot resume
+    for job in s.exec(select(Job).where(Job.state == "codex")).all():
+        if job.heartbeat_at is None or aware(job.heartbeat_at) < limit:
+            fail(s, job, "Codex stopped before it finished (the server restarted).")
 
 
 def queue_position(s: Session, job: Job) -> int | None:
@@ -115,7 +119,7 @@ QUEUED_TEXT = {"generate": "3D generation queued", "retexture": "Repainting the 
 
 def create_job(s: Session, p: Product, seed: int | None = None, settings: dict | None = None,
                auto_attempt: int = 0, variant: Variant | None = None, kind: str = "generate",
-               parent: Job | None = None, edit_info: dict | None = None) -> Job:
+               parent: Job | None = None, edit_info: dict | None = None, state: str = "queued") -> Job:
     """settings: generator settings chosen by the QA agent (already clamped). None = the tested defaults.
     variant: build that colour from its own photos; the product's own status and model are left alone.
     kind/parent: a worker job that starts from an earlier version (retexture, codex_edit, rerun_prepared)."""
@@ -130,7 +134,8 @@ def create_job(s: Session, p: Product, seed: int | None = None, settings: dict |
               settings_json=json.dumps({k: v for k, v in settings.items() if k != "seed"}) if settings else
               (parent.settings_json if parent is not None else None),
               kind=kind, parent_job_id=parent.id if parent is not None else None,
-              edit_json=json.dumps(edit_info, default=str) if edit_info else None)
+              edit_json=json.dumps(edit_info, default=str) if edit_info else None, state=state,
+              heartbeat_at=now() if state != "queued" else None)
     target = variant or p
     target.status = "generating"
     s.add(job); s.add(target); s.commit(); s.refresh(job)
@@ -172,7 +177,7 @@ def progress(s: Session, job: Job, state: str | None, percent: int | None):
     return True
 
 
-def fail(s: Session, job: Job, error: str):
+def fail(s: Session, job: Job, error: str, seller_text: str | None = None):
     job.state, job.error = "failed", (error or "Unknown error")[:2000]
     p = s.get(Product, job.product_id)
     v = s.get(Variant, job.variant_id) if job.variant_id else None
@@ -192,8 +197,8 @@ def fail(s: Session, job: Job, error: str):
     s.commit()
     if info.get("by") == "seller" and job.kind in ("retexture", "codex_edit", "rerun_prepared"):
         from . import refine
-        refine.settle_turn(s, job, "This change did not finish: the 3D generator stopped with an error. Your listing "
-                                   "is unchanged. Send your message again to try once more.")
+        refine.settle_turn(s, job, seller_text or "This change did not finish: the 3D generator stopped with an error. "
+                                   "Your listing is unchanged. Send your message again to try once more.")
 
 
 def mean_iou(metrics: dict | None) -> float | None:
@@ -210,7 +215,7 @@ def build_model(s: Session, p: Product, job: Job) -> TrueSizeReport:
     version = time.time_ns() // 1000
     glb_rel = f"{d}/model_{job.id}_{version}.glb"  # new name each build so phones never show a cached old model
     v = s.get(Variant, job.variant_id) if job.variant_id else None
-    stated = stated_mm(p, v)
+    stated = fit_size(s, p, job)
     rep = true_size(storage.abs_path(job.raw_path), storage.abs_path(glb_rel), stated,
                     tol=config.RATIO_TOLERANCE, rotate_steps=p.rotate_steps, finish=p.finish,
                     max_texture=config.MAX_TEXTURE, photo_rgb=photo_colour(job))
@@ -224,9 +229,24 @@ def build_model(s: Session, p: Product, job: Job) -> TrueSizeReport:
                      length_mm=L, width_mm=W, height_mm=H))
     metrics = json.loads(job.metrics_json or "{}")
     target = v or p
-    target.badge = badge_for(rep, mean_iou(metrics), config.VERIFIED_MIN_IOU)
+    from . import scan  # scan.py builds on this module
+    if scan.scan_of(job, s):  # a 3D scan, or a refine edit of one
+        target.badge = scan.badge(p, job, s)
+    else:
+        target.badge = badge_for(rep, mean_iou(metrics), config.VERIFIED_MIN_IOU)
     s.add(target)
     return rep
+
+
+def fit_size(s: Session, p: Product, job: Job) -> tuple | None:
+    """The size a version is built at. A 3D scan keeps the size it measured (fitting it to itself changes
+    nothing), so turning, rebuilds and refine edits never stretch it; every other version takes the stated size."""
+    from . import scan  # scan.py builds on this module
+    mm = scan.scan_of(job, s)  # a 3D scan, or a refine edit of one: its own measured size
+    if mm:
+        return tuple(float(x) for x in mm)
+    v = s.get(Variant, job.variant_id) if job.variant_id else None
+    return stated_mm(p, v)
 
 
 def photo_colour(job: Job) -> list[float] | None:

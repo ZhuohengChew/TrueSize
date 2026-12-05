@@ -1,0 +1,164 @@
+# Builds the TrueSize Scan iPhone app (truesize-app/ios) on a GitHub Mac, unsigned, as TrueSizeScan.ipa.
+# Install it on a LiDAR iPhone with Sideloadly and a free Apple ID (it signs the app for 7 days).
+# Runs only when the app changes. Mac minutes count 10x on a private repo: one build is about 5 to 6 minutes.
+name: iOS scan app
+
+on:
+  push:
+    paths:
+      - "truesize-app/ios/**"
+      - ".github/workflows/ios-scan.yml"
+
+concurrency:
+  group: ios-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: truesize-app/ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use the newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)
+          [ -n "$XCODE" ] || XCODE=$(dirname "$(dirname "$(xcode-select -p)")")
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Make the Xcode project
+        run: |
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          xcodegen generate
+
+      - name: Build for iPhone, unsigned
+        run: |
+          set -o pipefail
+          xcodebuild build -project TrueSizeScan.xcodeproj -scheme TrueSizeScan -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tee build.log | grep -E "error:|warning: unre|BUILD" || true
+          test -d build/Build/Products/Release-iphoneos/TrueSizeScan.app
+
+      - name: Package the .ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/TrueSizeScan.app Payload/
+          zip -qr TrueSizeScan.ipa Payload
+          ls -la TrueSizeScan.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TrueSizeScan-ipa
+          path: truesize-app/ios/TrueSizeScan.ipa
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: build-log
+          path: truesize-app/ios/build.log
+          retention-days: 7
+
+  # Screenshots and a check of the USDZ → GLB writer on the iOS simulator (it has no LiDAR, so the app's Debug
+  # build shows its screens from a launch argument, see TrueSizeScan/Demo.swift). Runs only when the commit message
+  # contains [screens], to save Mac minutes.
+  screens:
+    if: contains(github.event.head_commit.message, '[screens]')
+    runs-on: macos-15
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: truesize-app/ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use the newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)
+          [ -n "$XCODE" ] || XCODE=$(dirname "$(dirname "$(xcode-select -p)")")
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+
+      - name: Make the Xcode project
+        run: |
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          xcodegen generate
+
+      - name: Build for the simulator (Debug)
+        run: |
+          set -o pipefail
+          xcodebuild build -project TrueSizeScan.xcodeproj -scheme TrueSizeScan -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO | tee build-sim.log | grep -E "error:|BUILD" || true
+          test -d build/Build/Products/Debug-iphonesimulator/TrueSizeScan.app
+
+      - name: Take the screenshots and check the GLB
+        run: |
+          set -e
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)["devices"]
+          c = [x for k, v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone") and "Pro" in x["name"] and "Max" not in x["name"]]
+          print(c[-1]["udid"])')
+          xcrun simctl boot "$DEVICE" || true
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl status_bar "$DEVICE" override --time 9:41 --batteryState charged --batteryLevel 100 || true
+          xcrun simctl install "$DEVICE" build/Build/Products/Debug-iphonesimulator/TrueSizeScan.app
+          mkdir -p screens
+          shot() { NAME=$1; shift; xcrun simctl launch --terminate-running-process "$DEVICE" com.truesize.scan "$@"; sleep 8; xcrun simctl io "$DEVICE" screenshot "screens/$NAME.png"; }
+          shot 1-start -demo start
+          shot 2-cant-scan
+          shot 3-cant-scan-from-listing -demo link
+          shot 4-building -demo build
+          shot 5-model-created -demo result
+          DATA=$(xcrun simctl get_app_container "$DEVICE" com.truesize.scan data)
+          cp "$DATA/Documents/selftest.json" screens/ || true
+          cp "$DATA/Documents/model.glb" screens/selftest.glb || true
+          cat screens/selftest.json || true
+          python3 -m pip install --quiet --break-system-packages trimesh numpy pillow || python3 -m pip install --quiet trimesh numpy pillow
+          python3 - <<'PY'
+          import io, json, struct
+          import numpy as np, trimesh
+          from PIL import Image
+          r = json.load(open("screens/selftest.json"))
+          assert r["ok"], r
+          print("app measured", r["size_mm"])
+          assert all(abs(a - b) < 3 for a, b in zip(r["size_mm"], [400, 200, 100])), r["size_mm"]
+          s = trimesh.load("screens/selftest.glb")
+          m = s.to_geometry() if isinstance(s, trimesh.Scene) else s
+          print("trimesh reads", len(m.faces), "faces, extents (m)", [round(float(x), 4) for x in m.extents])
+          assert len(m.faces) > 0 and abs(float(m.extents[1]) - 0.1) < 0.003
+          # is the texture upright? the test picture is light on its top half, dark on its bottom half
+          raw = open("screens/selftest.glb", "rb").read()
+          n = struct.unpack_from("<I", raw, 12)[0]
+          j = json.loads(raw[20:20 + n]); b0 = 20 + n + 8
+          def view(i):
+              v = j["bufferViews"][i]; o = b0 + v.get("byteOffset", 0); return raw[o:o + v["byteLength"]]
+          def acc(i, k):
+              return np.frombuffer(view(j["accessors"][i]["bufferView"]), dtype=np.float32).reshape(-1, k)
+          pr = j["meshes"][0]["primitives"][0]["attributes"]
+          if "NORMAL" in pr and "TEXCOORD_0" in pr and "images" in j:
+              P, N, UV = acc(pr["POSITION"], 3), acc(pr["NORMAL"], 3), acc(pr["TEXCOORD_0"], 2)
+              a = np.asarray(Image.open(io.BytesIO(view(j["images"][0]["bufferView"]))).convert("L"), float)
+              h, w = a.shape
+              side = np.abs(N[:, 1]) < 0.2
+              top, low = side & (P[:, 1] > P[:, 1].max() - 0.01), side & (P[:, 1] < P[:, 1].min() + 0.01)
+              at = lambda uv: a[np.clip((uv[:, 1] * h).astype(int), 0, h - 1), np.clip((uv[:, 0] * w).astype(int), 0, w - 1)].mean()
+              print("image", w, "x", h, "| top half", round(a[:h // 2].mean()), "bottom half", round(a[h // 2:].mean()))
+              print("sides: brightness at the top edge", round(at(UV[top])), "at the bottom edge", round(at(UV[low])))
+              print("TEXTURE UPRIGHT" if at(UV[top]) > at(UV[low]) else "TEXTURE UPSIDE DOWN")
+          else:
+              print("no normals, UVs or image in the GLB:", list(pr), "images" in j)
+          PY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: TrueSizeScan-screens
+          path: |
+            truesize-app/ios/screens
+            truesize-app/ios/build-sim.log
+          retention-days: 14
