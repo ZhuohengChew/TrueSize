@@ -28,6 +28,12 @@ export type SizeCheck = {
 export type SellerSizeCheck = SizeCheck & {
   url: string; thumb_url: string; corners: [number, number][]; ends: [number, number][];
 };
+/** The seller's 3D scan (api/app/scan.py): a LiDAR scan from the TrueSize Scan iPhone app, kept at the size it measured.
+ *  [L, W, H] in mm, the longer floor side first. typed_mm, diff and match are null when no full size is typed. */
+export type ScanInfo = {
+  scan_mm: [number, number, number]; typed_mm: [number, number, number] | null; match: boolean | null; tolerance: number;
+};
+export type SellerScan = ScanInfo & { diff: [number, number, number] | null; app: string | null };
 export type QaInfo = {
   wl_error: number | null; hl_error: number | null; mean_iou: number | null;
   decision: string; summary: string; tolerance: number; min_iou: number;
@@ -60,6 +66,9 @@ export type Product = {
   /** what the seller changed on the model in the refine chat; empty = as generated */
   edits: string[];
   size_check: SizeCheck | null;
+  /** "scan" when the 3D model is the seller's LiDAR scan at its measured size */
+  measured_by: "scan" | null;
+  scan: ScanInfo | null;
 };
 
 /** The product as shown in one colour: the base listing (key "base") or one of its variants (key = id). */
@@ -163,6 +172,30 @@ export async function send<T>(method: "POST" | "PATCH" | "DELETE", url: string, 
   return r.json();
 }
 
+/** POST a 3D scan file (GLB, metres) from another scan app, with upload progress (fetch has none).
+ *  onProgress gets 0 to 1 while the file is sent; the backend then measures and checks it. */
+export function uploadScan(productId: number, file: File, onProgress: (share: number) => void): Promise<SellerProduct> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `/api/seller/products/${productId}/scan`);
+    xhr.upload.onprogress = e => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    xhr.onerror = () => reject(new Error("The upload stopped. Check your connection, then try again."));
+    xhr.onload = () => {
+      let j: { detail?: unknown } | null = null;
+      try { j = JSON.parse(xhr.responseText); } catch {}
+      if (xhr.status >= 200 && xhr.status < 300 && j) { resolve(j as SellerProduct); return; }
+      const msg = typeof j?.detail === "string" ? j.detail
+        : xhr.status === 413 ? "This scan is too large. Export it with less detail, then upload it again."
+        : `The server answered ${xhr.status}`;
+      reject(Object.assign(new Error(msg), { status: xhr.status }));
+    };
+    const body = new FormData();
+    body.append("file", file);
+    body.append("app", "Uploaded file");
+    xhr.send(body);
+  });
+}
+
 const FIELD: Record<string, string> = {
   title: "Product name", price: "Price", stock: "Stock", description: "Description",
   length_mm: "Length", width_mm: "Width", height_mm: "Height",
@@ -201,7 +234,7 @@ export type SellerPhoto = { view: string; required: boolean; url: string | null;
 export type SellerProduct = {
   id: number; title: string; category: string; price: number; stock: number; description: string; finish: string;
   length_mm: number | null; width_mm: number | null; height_mm: number | null;
-  size_source: "typed" | "label" | "none";
+  size_source: "typed" | "label" | "scan" | "none";
   status: "draft" | "generating" | "needs_action" | "review" | "live";
   badge: Badge | null; cover_url: string | null; rotate_steps: number;
   photos: SellerPhoto[];
@@ -213,12 +246,14 @@ export type SellerProduct = {
   colour_name: string | null; colour_hex: string | null; photo_hex: string | null; colour_differs: boolean;
   qa: (NonNullable<Product["qa"]> & {
     reason: string; source: "gpt" | "mock" | "rules";
-    action: { view?: string; instruction?: string; reason?: string; missing_parts?: string[] } | null;
+    action: { view?: string; instruction?: string; reason?: string; missing_parts?: string[]; scan_mm?: [number, number, number] } | null;
   }) | null;
   options: { categories: string[]; finishes: string[] };
   /** what the seller changed in the refine chat on the version shown, oldest first */
   edits: string[];
   size_check: SellerSizeCheck | null;
+  /** the 3D scan behind the model; null when the model was made from photos */
+  scan: SellerScan | null;
 };
 
 /** What the listing reader found (POST /api/seller/read-listing). Sizes in mm; nothing is saved. */

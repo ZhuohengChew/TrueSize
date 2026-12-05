@@ -9,7 +9,7 @@ import re
 
 from sqlmodel import Session, col, select
 
-from . import config, jobs, storage, versions
+from . import config, jobs, scan, storage, versions
 from .agents import refine_agent
 from .geometry import edit_ops as E, scoring, texture_ops as X
 from .models import Job, ModelAsset, Product, QAReport, RefineTurn, Variant
@@ -20,8 +20,14 @@ OP_TEXT = {
     "rerun_prepared": "Rebuilt from a sharpened photo", "scale_region": "Part resized", "move_region": "Part moved",
     "flatten": "Flattened", "smooth_region": "Smoothed", "delete_region": "Part deleted", "fill_holes": "Holes closed",
     "remove_floaters": "Loose pieces removed", "add_primitive": "Part added", "tint_region": "Colour changed",
-    "project_photos": "Detail copied from your photos",
+    "project_photos": "Detail copied from your photos", "scan": "From your 3D scan",
 }
+
+
+# A 3D scan is the real product: repainting it from the photos or rebuilding it from them would throw that away.
+SCAN_BLOCKED = {"retexture", "rerun_prepared"}
+SCAN_REPLY = ("This model is a scan of the real product, so I won't repaint it or rebuild it from the photos. "
+              "I can turn it or fix one part.")
 
 
 def target_of(s: Session, p: Product, variant_id: int | None):
@@ -111,9 +117,16 @@ def label(job: Job) -> str:
 
 def keep_version(s: Session, p: Product, job: Job, why: str):
     """Show this version to the seller: build it, record the check, send the listing back to review."""
+    target = target_of(s, p, job.variant_id)
+    if not job.variant_id and scan.scan_of(job, s):  # an edit of a 3D scan: the scan's size check, not the QA score
+        job.state, job.progress = "ready", 100
+        if p.status == "live":
+            p.status = "review"  # a changed model needs the seller's publish click
+        s.add(job); s.add(p); s.commit()
+        scan.settle(s, p, job, f"New version shown: {label(job)}")
+        return
     rep = jobs.build_model(s, p, job)
     iou = jobs.mean_iou(versions.metrics(job))
-    target = target_of(s, p, job.variant_id)
     ev = jobs.gather_evidence(s, p, job, rep)
     s.add(QAReport(job_id=job.id, product_id=p.id, variant_id=job.variant_id, wl_error=rep.wl_error,
                    hl_error=rep.hl_error, mean_iou=iou, decision="review", source="rules", score=jobs.qa_agent.score(ev),
@@ -287,6 +300,9 @@ def worker_job(s: Session, p: Product, job: Job, plan: refine_agent.Plan, messag
         info["history"] = earlier
         info["library"] = codex_library(s, p)
         info["chat"] = [{"role": t.role, "text": t.text[:300]} for t in turns[-6:]]
+    if plan.tool == "codex_edit" and scan.scan_of(job, s):  # a scan needs no GPU: Codex runs on this computer
+        from . import codex_local
+        return codex_local.start(s, p, job, info)
     return jobs.create_job(s, p, settings=settings, variant=v, kind=plan.tool, parent=job, edit_info=info)
 
 
@@ -317,7 +333,8 @@ def run(s: Session, p: Product, variant_id: int | None, message: str, point=None
         message=message, point=point, normal=normal, radius_mm=radius_mm, has_detail_photo=has_detail_photo,
         title=p.title or "", description=p.description or "", stated_mm=list(versions.stated_of(s, p, job) or []) or None,
         finish=p.finish, views=[x.view for x in jobs.own_photos(s, p.id, variant_id)], iou=m.get("iou") or {},
-        history=[{"role": t.role, "text": t.text} for t in turns[-6:]], tried=tried_for_request(s, turns, job))
+        history=[{"role": t.role, "text": t.text} for t in turns[-6:]], tried=tried_for_request(s, turns, job),
+        scan=bool(scan.scan_of(job, s)))
     final = None
     if point:
         raw = scoring.load_mesh(storage.abs_path(job.raw_path))
@@ -339,6 +356,9 @@ def run(s: Session, p: Product, variant_id: int | None, message: str, point=None
     plan = refine_agent.decide(req, images)
     if plan.note:
         jobs.log(s, AGENT, f"GPT was not used for this message: {plan.note}", p.id, job.id)
+
+    if plan.tool in SCAN_BLOCKED and scan.scan_of(job, s):
+        return reply(SCAN_REPLY, plan.tool)
 
     if plan.tool in ("ask", "answer", "request_photo"):
         return reply(plan.reply, plan.tool, source=plan.source, tokens=plan.tokens)

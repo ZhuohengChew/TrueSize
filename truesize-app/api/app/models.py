@@ -20,7 +20,7 @@ class Product(SQLModel, table=True):
     length_mm: Optional[float] = None
     width_mm: Optional[float] = None
     height_mm: Optional[float] = None
-    size_source: str = "typed"  # typed | label | none
+    size_source: str = "typed"  # typed | label | scan (the size a 3D scan measured) | none
     finish: str = "matte"  # matte | glossy | metal | fabric | wood | glass
     status: str = "draft"  # draft | generating | needs_action | review | live | archived (kept, shown nowhere)
     badge: Optional[str] = None  # verified | corrected | stated
@@ -76,6 +76,7 @@ class Job(SQLModel, table=True):
     # Every version of a model is a job with its own raw.glb, so rebuilds (turn, size, keep best) need no special case.
     # generate: from photos (worker) | retexture: paint the kept shape again (worker) | edit: changed in the backend
     # (route A or a texture tool) | codex_edit: script written by Codex (worker) | rerun_prepared: one photo prepared, then generate
+    # | scan: a LiDAR scan from the TrueSize Scan app, kept at its own size (app/scan.py)
     kind: str = "generate"
     parent_job_id: Optional[int] = Field(default=None, foreign_key="job.id")  # the version this one was made from
     edit_json: Optional[str] = None  # what was done: operation, parameters, the seller's words, script path

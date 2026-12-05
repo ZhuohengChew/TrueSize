@@ -166,4 +166,9 @@ def shown_badge(badge: str | None, check: dict | None) -> str | None:
 
 
 def badge(s: Session, p: Product, stored: str | None) -> str | None:
-    return shown_badge(stored, summary(s, p, with_photo=False)) if stored == "verified" else stored
+    if stored != "verified":
+        return stored
+    from . import scan  # a 3D scan outranks the card photo: its model keeps the scanned size, never the typed one
+    if scan.summary(s, p):
+        return stored
+    return shown_badge(stored, summary(s, p, with_photo=False))

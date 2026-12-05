@@ -9,7 +9,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, Field
 from sqlmodel import Session, col, select
 
-from .. import config, jobs, refine, size_check, storage, variants
+from .. import config, jobs, refine, scan, size_check, storage, variants
 from ..agents import base as agent_base
 from ..agents import capture_copilot, listing_reader
 from ..db import get_session
@@ -32,8 +32,9 @@ class ProductIn(BaseModel):
     width_mm: Optional[float] = Field(default=None, gt=0, le=5000)
     height_mm: Optional[float] = Field(default=None, gt=0, le=5000)
     finish: Optional[str] = None
-    # "label" when the seller confirmed a size the listing reader read from a label photo
-    size_source: Optional[Literal["typed", "label"]] = None
+    # "label" when the seller confirmed a size the listing reader read from a label photo; "scan" when they took
+    # the size their 3D scan measured (checked against the scan, see scan_size_or_422)
+    size_source: Optional[Literal["typed", "label", "scan"]] = None
     # the colour of the product in its own photos; other colours are variants. "" clears either.
     colour_name: Optional[str] = Field(default=None, max_length=60)
     colour_hex: Optional[str] = None
@@ -171,6 +172,7 @@ def detail(s: Session, p: Product):
                     "thumb_url": storage.url(photos[v].thumb_path) if v in photos else None,
                     "check": photo_check(photos.get(v))} for v in ALL_VIEWS],
         "size_check": size_check.summary(s, p),  # the optional card or A4 photo: measured width against the typed one
+        "scan": scan.summary(s, p),  # the 3D scan behind the model, against the typed size; None for a photo model
         "missing": missing, "can_generate": not missing and not (job and job.state in jobs.ACTIVE),
         "job": job_json(s, job),
         "agent_mode": "live" if agent_base.live() else "mock",
@@ -238,6 +240,8 @@ def apply(p: Product, body: ProductIn):
 def create_product(body: ProductIn, s: Session = Depends(get_session)):
     if not (body.title or "").strip():
         raise HTTPException(422, "Enter a product name")
+    if body.size_source == "scan":
+        raise HTTPException(422, "Scan the product before using the scan's size.")
     p = Product(title="", category=config.CATEGORIES[0], size_source="none")
     apply(p, body)
     s.add(p); s.commit(); s.refresh(p)
@@ -283,15 +287,35 @@ def read_product(product_id: int, s: Session = Depends(get_session)):
 @router.patch("/products/{product_id}")
 def update_product(product_id: int, body: ProductIn, s: Session = Depends(get_session)):
     p = get_product(product_id, s)
+    if body.size_source == "scan":
+        scan_size_or_422(s, p, body)
     before = (p.length_mm, p.width_mm, p.height_mm, p.finish)
     apply(p, body)
     s.add(p); s.commit()
     # A corrected size or finish rebuilds the model from the stored generator output. No GPU needed.
     if before != (p.length_mm, p.width_mm, p.height_mm, p.finish):
         rebuilt = rebuild(s, p, "Size or finish changed; model rebuilt")
-        if rebuilt and before[:3] != (p.length_mm, p.width_mm, p.height_mm):
+        # a scan settles its own flag: it stays until the typed size matches what the scan measured
+        if rebuilt and before[:3] != (p.length_mm, p.width_mm, p.height_mm) and not scanned(s, p):
             clear_flag(s, p, "Size corrected by the seller")
     return detail(s, p)
+
+
+def scanned(s: Session, p: Product) -> Job | None:
+    """The scan job behind the listing's own model, if the model is a 3D scan."""
+    job = source_job(s, base_model(s, p.id))
+    return job if scan.scan_of(job, s) else None
+
+
+def scan_size_or_422(s: Session, p: Product, body: ProductIn):
+    """size_source "scan" is only for the size the scan measured (the two floor sides in either order)."""
+    mm = scan.scan_of(scanned(s, p), s)
+    sent = [body.length_mm, body.width_mm, body.height_mm]
+    if not mm or None in sent:
+        raise HTTPException(422, "There is no 3D scan to take the size from.")
+    floor = sorted(sent[:2], reverse=True) + [sent[2]]
+    if any(abs(a - b) > 1 for a, b in zip(floor, mm)):
+        raise HTTPException(422, "That is not the size the 3D scan measured. Type your own size instead.")
 
 
 def rebuild(s: Session, p: Product, why: str) -> bool:
@@ -299,11 +323,14 @@ def rebuild(s: Session, p: Product, why: str) -> bool:
     job = s.get(Job, m.job_id) if m and m.job_id else None
     if not job or not job.raw_path or not storage.abs_path(job.raw_path).exists():
         return False
-    rep = jobs.build_model(s, p, job)
-    iou = jobs.mean_iou(json.loads(job.metrics_json or "{}"))
-    s.add(QAReport(job_id=job.id, product_id=p.id, wl_error=rep.wl_error, hl_error=rep.hl_error, mean_iou=iou,
-                   decision="review", summary=jobs.qa_summary(rep, iou, p.badge)))
-    jobs.log(s, "pipeline", why, p.id, job.id, final_mm=rep.final_mm, badge=p.badge)
+    if scan.scan_of(job, s):
+        scan.settle(s, p, job, why)  # kept at its own size; the badge and flag follow the typed size
+    else:
+        rep = jobs.build_model(s, p, job)
+        iou = jobs.mean_iou(json.loads(job.metrics_json or "{}"))
+        s.add(QAReport(job_id=job.id, product_id=p.id, wl_error=rep.wl_error, hl_error=rep.hl_error, mean_iou=iou,
+                       decision="review", summary=jobs.qa_summary(rep, iou, p.badge)))
+        jobs.log(s, "pipeline", why, p.id, job.id, final_mm=rep.final_mm, badge=p.badge)
     # every colour takes the same size, finish and turn, so no colour shows buyers an old size
     for v in variants.colours(s, p):
         src = source_job(s, jobs.model_of(s, p.id, v.id))
@@ -348,6 +375,9 @@ def confirm_size(product_id: int, s: Session = Depends(get_session)):
     p = get_product(product_id, s)
     if not flagged(s, p):
         raise HTTPException(409, "There is no size question open for this listing.")
+    if scanned(s, p):
+        raise HTTPException(409, "The 3D scan measured a different size. Use the scan's size, type a size that "
+                                 "matches it, or scan again.")
     qa = s.exec(select(QAReport).where(QAReport.product_id == p.id, col(QAReport.variant_id).is_(None)).order_by(col(QAReport.id).desc())).first()
     s.add(QAReport(job_id=qa.job_id, product_id=p.id, wl_error=qa.wl_error, hl_error=qa.hl_error, mean_iou=qa.mean_iou,
                    decision="review", summary=qa.summary, source="rules", score=qa.score,
@@ -504,6 +534,26 @@ async def size_check_photo(product_id: int, ref: Literal["card", "a4"] = Form(..
     return detail(s, p)
 
 
+@router.post("/products/{product_id}/scan")
+def upload_scan(product_id: int, file: UploadFile = File(...), app: Optional[str] = Form(None),
+                s: Session = Depends(get_session)):
+    """A 3D scan from the TrueSize Scan iPhone app (Apple Object Capture with LiDAR): a GLB at real size in metres.
+    It becomes the listing's own model as it is, without the 3D generator; code compares its size with the typed
+    one (app/scan.py). app: the app's name and version, for the timeline. A plain def: reading and squaring up a
+    large scan takes seconds, so it runs in FastAPI's thread pool instead of holding up every other request."""
+    p = get_product(product_id, s)
+    job = jobs.latest_job(s, p.id)
+    if job and job.state in jobs.ACTIVE:
+        raise HTTPException(409, "A 3D model is being made or changed for this listing. Wait for it, or cancel it, "
+                                 "before adding a scan.")
+    data = file.file.read(scan.MAX_BYTES + 1)
+    try:
+        scan.store(s, p, data, app)
+    except scan.ScanError as e:
+        raise HTTPException(413 if len(data) > scan.MAX_BYTES else 422, str(e))
+    return detail(s, p)
+
+
 def start_job(s: Session, p: Product):
     missing = jobs.missing_for_generate(s, p)
     if missing:
@@ -535,6 +585,11 @@ def cancel(product_id: int, s: Session = Depends(get_session)):
     job = jobs.latest_job(s, p.id)
     if not job or job.state not in jobs.ACTIVE:
         raise HTTPException(409, "Nothing is being generated for this listing.")
+    if job.state == "codex":  # a Codex edit on this computer: stop it, and give the listing back as it was
+        from .. import codex_local
+        codex_local.stop(job.id)
+        jobs.fail(s, job, "Cancelled by the seller", seller_text="Cancelled. Your listing is unchanged.")
+        return detail(s, p)
     job.state, job.error = "failed", "Cancelled by the seller"
     p.status = "review" if base_model(s, p.id) else "draft"
     s.add(job); s.add(p)
@@ -582,6 +637,10 @@ def publish(product_id: int, s: Session = Depends(get_session)):
         raise HTTPException(409, "The quality check asked for a new photo. Retake it and generate again before publishing.")
     if flagged(s, p):
         raise HTTPException(409, "The quality check questioned the stated size. Correct it or confirm it before publishing.")
+    c = scan.summary(s, p)
+    if c and c["match"] is False:  # whatever the status: a live listing that was taken offline included
+        raise HTTPException(409, "Your 3D scan and the size you typed differ. Use the scan's size, correct the size, "
+                                 "or scan again before publishing.")
     p.status = "live"
     s.add(p)
     names = publish_colours(s, p)  # colours that wait for the seller go live with the listing
