@@ -391,7 +391,7 @@ export default function ProductView() {
 
       {arOk && m && size && (
         <ArSheet open={arOpen} onClose={() => setArOpen(false)} canAR={canAR}
-          surface={surfaceFor(m.length_mm)} sizeText={sizeLine(size)} starting={starting} onStart={startAr} />
+          surface={surfaceFor(m.length_mm, product.category)} sizeText={sizeLine(size)} starting={starting} onStart={startAr} />
       )}
       {arOk && (
         <Sheet open={fitOpen} onClose={() => setFitOpen(false)} title="Will it fit?">
