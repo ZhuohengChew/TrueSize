@@ -1,0 +1,16 @@
+[
+  {
+    "name": "Mouse B - Razer Basilisk V3 X HyperSpeed",
+    "status": "ok",
+    "dimensions_mm": {"length_mm": 130.1, "width_mm": 75.1, "height_mm": 42.5},
+    "glb": "mouseB/model_truesize.glb",
+    "scale": {"source": "Stated size 130.1 x 75.1 x 42.5 mm. AI height was 19.8% off and was corrected."}
+  },
+  {
+    "name": "Mouse A",
+    "status": "ok",
+    "dimensions_mm": {"length_mm": 100.0, "width_mm": 47.6, "height_mm": 34.5},
+    "glb": "mouseA/model_truesize.glb",
+    "scale": {"source": "No real size yet: length shown as 10 cm (relative only)."}
+  }
+]

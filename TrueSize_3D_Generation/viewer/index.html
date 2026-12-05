@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrueSize Viewer</title>
+<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.1.0/model-viewer.min.js"></script>
+<style>
+  :root { --bg:#f6f6f4; --fg:#1d1d1b; --muted:#6b6b66; --card:#fff; --line:#e3e3de; --accent:#ee4d2d; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#141413; --fg:#f0f0ec; --muted:#a3a39c; --card:#1e1e1c; --line:#33332f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--fg); }
+  header { padding:16px; border-bottom:1px solid var(--line); }
+  h1 { margin:0; font-size:18px; }
+  header p { margin:4px 0 0; color:var(--muted); font-size:13px; }
+  main { display:grid; grid-template-columns: 260px 1fr; min-height: calc(100vh - 70px); }
+  @media (max-width: 720px) { main { grid-template-columns: 1fr; } }
+  #list { border-right:1px solid var(--line); padding:8px; overflow:auto; }
+  .item { padding:10px; border-radius:8px; cursor:pointer; border:1px solid transparent; }
+  .item:hover { background:var(--card); }
+  .item.active { background:var(--card); border-color:var(--line); }
+  .item b { display:block; font-size:14px; }
+  .item span { font-size:12px; color:var(--muted); }
+  .bad { color:#c0392b !important; }
+  #stage { position:relative; padding:16px; }
+  model-viewer { width:100%; height:min(70vh, 640px); background:#d9d9d4; border-radius:12px;
+                 border:1px solid var(--line); }
+  #dims { margin-top:12px; display:flex; gap:12px; flex-wrap:wrap; }
+  .chip { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px 12px; }
+  .chip small { display:block; color:var(--muted); font-size:11px; }
+  .chip b { font-size:18px; }
+  #ar-btn { position:absolute; bottom:16px; right:16px; background:var(--accent); color:#fff;
+            border:0; border-radius:8px; padding:10px 14px; font-size:14px; }
+  #empty { color:var(--muted); padding:40px; }
+  #tools { display:flex; gap:16px; align-items:center; flex-wrap:wrap; margin-bottom:12px; font-size:13px; }
+  #tools label { display:flex; gap:8px; align-items:center; }
+  #tools input[type=range] { width:160px; }
+  #tools select, #tools .btn { background:var(--card); color:var(--fg); border:1px solid var(--line);
+                               border-radius:6px; padding:6px 10px; font-size:13px; cursor:pointer; }
+  #stage.drag model-viewer, #stage.drag #empty { outline:3px dashed var(--accent); outline-offset:-6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>TrueSize Viewer</h1>
+  <p>AI-generated 3D models at real-world size. "View in your room" places them at 100% size on a phone.</p>
+</header>
+<main>
+  <div id="list"></div>
+  <div id="stage">
+    <div id="tools">
+      <label>Brightness <input id="exp" type="range" min="0.5" max="5" step="0.1" value="2.2"> <span id="expv">2.2</span></label>
+      <label>Lighting
+        <select id="env">
+          <option value="neutral">Studio (neutral)</option>
+          <option value="legacy">Soft room</option>
+          <option value="https://modelviewer.dev/shared-assets/environments/spruit_sunrise_1k_HDR.hdr">Outdoor daylight</option>
+        </select></label>
+      <label class="btn">Open .glb… <input id="file" type="file" accept=".glb,.gltf" hidden></label>
+      <span style="color:var(--muted)">or drag a .glb onto the viewer</span>
+    </div>
+    <div id="view"><div id="empty">No models yet. Pick one on the left, or drop a .glb file here.</div></div>
+  </div>
+</main>
+<script>
+const list = document.getElementById('list');
+const stage = document.getElementById('stage');
+const view = document.getElementById('view');
+const exp = document.getElementById('exp'), expv = document.getElementById('expv'), env = document.getElementById('env');
+const cm = mm => (mm / 10).toFixed(1) + ' cm';
+const mv = () => view.querySelector('model-viewer');
+
+exp.oninput = () => { expv.textContent = exp.value; if (mv()) mv().exposure = exp.value; };
+env.onchange = () => { if (mv()) mv().environmentImage = env.value; };
+
+function render(src, name, note) {
+  view.innerHTML = `
+    <model-viewer src="${src}" camera-controls shadow-intensity="1"
+      environment-image="${env.value}" exposure="${exp.value}" tone-mapping="neutral"
+      ar ar-modes="webxr scene-viewer quick-look" ar-scale="fixed" ar-placement="floor"
+      alt="${name} 3D model">
+      <button slot="ar-button" id="ar-btn">View in your room</button>
+    </model-viewer>
+    <div id="dims">
+      <div class="chip"><small>Length</small><b id="dl">…</b></div>
+      <div class="chip"><small>Width</small><b id="dw">…</b></div>
+      <div class="chip"><small>Height</small><b id="dh">…</b></div>
+      <div class="chip"><small>Size source</small><b style="font-size:13px">${note}</b></div>
+    </div>`;
+  // measure the loaded model itself (glTF units are metres; y is up)
+  mv().addEventListener('load', () => {
+    const d = mv().getDimensions();
+    const [L, W] = d.z >= d.x ? [d.z, d.x] : [d.x, d.z];
+    document.getElementById('dl').textContent = cm(L * 1000);
+    document.getElementById('dw').textContent = cm(W * 1000);
+    document.getElementById('dh').textContent = cm(d.y * 1000);
+  });
+}
+
+function show(item, el) {
+  document.querySelectorAll('.item').forEach(x => x.classList.remove('active'));
+  el.classList.add('active');
+  render(`../results/${item.glb}?t=${Date.now()}`, item.name, (item.scale || {}).source || '-');
+}
+
+function openFile(f) {
+  if (!f || !/\.(glb|gltf)$/i.test(f.name)) return;
+  document.querySelectorAll('.item').forEach(x => x.classList.remove('active'));
+  render(URL.createObjectURL(f), f.name, `local file: ${f.name} (size as stored in file)`);
+}
+document.getElementById('file').onchange = e => openFile(e.target.files[0]);
+stage.addEventListener('dragover', e => { e.preventDefault(); stage.classList.add('drag'); });
+stage.addEventListener('dragleave', () => stage.classList.remove('drag'));
+stage.addEventListener('drop', e => { e.preventDefault(); stage.classList.remove('drag'); openFile(e.dataTransfer.files[0]); });
+
+fetch('../results/index.json').then(r => r.json()).then(items => {
+  if (!items.length) return;
+  items.forEach((it, i) => {
+    const el = document.createElement('div');
+    el.className = 'item';
+    const ok = it.status === 'ok';
+    el.innerHTML = `<b>${it.name}</b><span class="${ok ? '' : 'bad'}">${ok
+      ? `${cm(it.dimensions_mm.length_mm)} × ${cm(it.dimensions_mm.width_mm)} × ${cm(it.dimensions_mm.height_mm)}`
+      : 'failed'}</span>`;
+    if (ok) el.onclick = () => show(it, el);
+    list.appendChild(el);
+    if (ok && !document.querySelector('.item.active')) show(it, el);
+  });
+}).catch(() => {});
+</script>
+</body>
+</html>
