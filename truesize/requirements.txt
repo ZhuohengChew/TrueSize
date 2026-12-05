@@ -1,0 +1,9 @@
+numpy
+opencv-contrib-python>=4.8
+trimesh
+scipy
+pillow
+pillow-heif
+onnxruntime
+rembg
+pytest
