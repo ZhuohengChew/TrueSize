@@ -1,19 +1,24 @@
 "use client";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { clampToRoom, hitBy, rulersFor, type Rect, type Ruler } from "@/lib/plan";
+import { byStack, clampToRoom, hitBy, landing, moveWithStack, rulersFor, type Rect, type Ruler } from "@/lib/plan";
 import { plainName, type Furniture, type Kind, type Placed, type Room } from "@/lib/room";
 import { topKey, type TopViews } from "@/lib/topView";
 
 /** The room seen from above, in cm. Everything can be dragged: products right away; furniture and the gap with
  *  a mouse right away (a move arrow shows on hover) and on touch after a short hold, so a swipe never moves the
  *  bed by mistake. Products over furniture grey out and, when let go, go back to the last spot that fits.
+ *  A product let go with its middle on something new (a lamp on a bedside table) is not put there yet: onAsk
+ *  asks the buyer first. What sits on something is drawn above it and moves with it.
  *  Resting the mouse on something for a second, or dragging it, shows yellow tape rulers to its neighbours.
  *  A piece being dragged in from the furniture shelf (ghost) shows where it would land, with its rulers.
  *  Illustration colours (wood floor, bed, wardrobe) are fixed here; the UI colours come from the theme. */
 
 export type Target = { type: "placed" | "furniture" | "gap"; id: string };
 type Pt = { x: number; y: number };
-type Drag = Target & { ox: number; oy: number; pos: Pt; lastOk: Pt; moved: boolean };
+/** A product let go on something new: put it `on` that at `at`, or send it back to `back` on `backOn`. */
+export type StackAsk = { id: string; at: Pt; on: string; back: Pt; backOn?: string };
+/** on: what a dragged product would sit on where it is now; ask: true when that is something new. */
+type Drag = Target & { ox: number; oy: number; pos: Pt; on?: string; ask: boolean; lastOk: Pt; lastOn?: string; moved: boolean };
 type Hold = { t: Target; at: Pt; sx: number; sy: number; timer: ReturnType<typeof setTimeout> };
 
 const C = {
@@ -35,22 +40,26 @@ function rectOf(room: Room, t: Target): Rect | null {
   return room.placed.find(p => p.id === t.id) ?? null;
 }
 
-/** The room with one thing moved to (x, y). */
-export function moved(room: Room, t: Target, at: Pt): Room {
+/** The room with one thing moved to (x, y), and what sits on it moved along. A product then sits on `on`
+ *  (none: the floor). */
+export function moved(room: Room, t: Target, at: Pt, on?: string): Room {
   if (t.type === "gap") return room.gap ? { ...room, gap: { ...room.gap, ...at } } : room;
-  if (t.type === "furniture") return { ...room, furniture: room.furniture.map(f => (f.id === t.id ? { ...f, ...at } : f)) };
-  return { ...room, placed: room.placed.map(p => (p.id === t.id ? { ...p, ...at } : p)) };
+  return moveWithStack(room, t.id, at, on);
 }
 
 const near = (r: Rect, p: Pt, pad: number) => p.x >= r.x - pad && p.x <= r.x + r.w + pad && p.y >= r.y - pad && p.y <= r.y + r.d + pad;
 
-export default function RoomPlan({ room, selected, readOnly = false, views, ghost, onSelect, onCommit, onPreview, label }: {
+export default function RoomPlan({ room, selected, readOnly = false, views, ghost, holder, onSelect, onCommit, onPreview, onAsk, label }: {
   room: Room; selected?: Target | null; readOnly?: boolean;
   /** a shelf piece on its way in: drawn faintly where it would land */
   ghost?: Furniture | null;
   /** pictures of the placed products from above; without one a product is a plain box */
   views?: TopViews;
+  /** the id of something a product is about to be put on: outlined */
+  holder?: string | null;
   onSelect?: (t: Target | null) => void; onCommit?: (room: Room) => void; onPreview?: (p: Placed | null) => void;
+  /** a product let go on something new; without it, the product goes back to the last spot that fits */
+  onAsk?: (a: StackAsk) => void;
   /** what a screen reader hears for the plan */
   label: string;
 }) {
@@ -63,7 +72,8 @@ export default function RoomPlan({ room, selected, readOnly = false, views, ghos
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hold = useRef<Hold | null>(null);
   const [ppu, setPpu] = useState(2);  // screen pixels per cm, so labels keep one size on any screen
-  const dragged = drag ? moved(room, drag, drag.pos) : room;
+  const dragged = drag ? moved(room, drag, drag.pos, drag.type === "placed" ? drag.on : undefined) : room;
+  const holderId = drag?.ask ? drag.on : holder;
   const shown = ghost ? { ...dragged, furniture: [...dragged.furniture, ghost] } : dragged;
   const touchPad = Math.max(6, Math.min(room.w, room.d) * 0.03);  // small items stay easy to grab with a finger
 
@@ -88,10 +98,10 @@ export default function RoomPlan({ room, selected, readOnly = false, views, ghos
     return { x: p.x, y: p.y };
   };
 
-  // a product right under the pointer first; then the gap's edge, which grabs the gap even with a product in
-  // it; then a product within finger reach, the rest of the gap, and furniture
+  // a product right under the pointer first (the top of a stack first); then the gap's edge, which grabs the gap
+  // even with a product in it; then a product within finger reach, the rest of the gap, and furniture
   const pick = (p: Pt, pad: number): Target | null => {
-    const placed = [...room.placed].reverse();
+    const placed = byStack(room).reverse();
     for (const it of placed) if (near(it, p, 0)) return { type: "placed", id: it.id };
     const g = room.gap, edge = Math.max(3, 8 / ppu);
     // the band runs just inside the gap, so it never takes the edge of the bed beside it
@@ -106,7 +116,8 @@ export default function RoomPlan({ room, selected, readOnly = false, views, ghos
   const startDrag = (t: Target, p: Pt) => {
     const r = rectOf(room, t);
     if (!r) return;
-    setDrag({ ...t, ox: p.x - r.x, oy: p.y - r.y, pos: { x: r.x, y: r.y }, lastOk: { x: r.x, y: r.y }, moved: false });
+    const on = t.type === "placed" ? (r as Placed).on : undefined;
+    setDrag({ ...t, ox: p.x - r.x, oy: p.y - r.y, pos: { x: r.x, y: r.y }, on, ask: false, lastOk: { x: r.x, y: r.y }, lastOn: on, moved: false });
   };
 
   const clearHover = () => {
@@ -151,27 +162,30 @@ export default function RoomPlan({ room, selected, readOnly = false, views, ghos
     if (!r) return;
     const c = clampToRoom(room, { ...r, x: half(p.x - drag.ox), y: half(p.y - drag.oy) }, drag.type === "placed" ? undefined : 0);
     const pos = { x: c.x, y: c.y };
-    let lastOk = drag.lastOk;
-    if (drag.type === "placed") {
-      const item = { ...(r as Placed), ...pos };
-      if (!hitBy(room, item, item.id)) lastOk = pos;
-      onPreview?.(item);
-    }
-    setDrag({ ...drag, pos, lastOk, moved: true });
+    if (drag.type !== "placed") { setDrag({ ...drag, pos, moved: true }); return; }
+    const item = { ...(r as Placed), ...pos };
+    const land = landing(room, item);
+    const fits = land.kind === "fits";
+    onPreview?.({ ...item, on: land.on });
+    setDrag({ ...drag, pos, on: land.on, ask: land.kind === "ask", lastOk: fits ? pos : drag.lastOk, lastOn: fits ? land.on : drag.lastOn, moved: true });
   };
 
   const up = () => {
     if (hold.current) { clearTimeout(hold.current.timer); hold.current = null; }
     if (!drag) return;
     const r = rectOf(room, drag);
-    let at = drag.pos;
-    if (drag.type === "placed" && r && hitBy(room, { ...r, ...at }, drag.id)) at = drag.lastOk;  // back to the last spot that fits
-    if (drag.moved) onCommit?.(moved(room, drag, at));
     setDrag(null);
     onPreview?.(null);
+    if (!drag.moved || !r) return;
+    if (drag.type !== "placed") { onCommit?.(moved(room, drag, drag.pos)); return; }
+    const land = landing(room, { ...(r as Placed), ...drag.pos });
+    if (land.kind === "ask" && onAsk) { onAsk({ id: drag.id, at: drag.pos, on: land.on, back: drag.lastOk, backOn: drag.lastOn }); return; }
+    // blocked, or nobody to ask: back to the last spot that fits
+    onCommit?.(land.kind === "fits" ? moved(room, drag, drag.pos, land.on) : moved(room, drag, drag.lastOk, drag.lastOn));
   };
 
-  // keyboard: arrows nudge the selected thing by 1 cm (Shift: 10 cm); a product never goes into a spot that does not fit
+  // keyboard: arrows nudge the selected thing by 1 cm (Shift: 10 cm); a product never goes into a spot that does
+  // not fit, and asks before it goes on something new
   const key = (e: KeyboardEvent<SVGSVGElement>) => {
     if (readOnly || !selected) return;
     const step = e.shiftKey ? 10 : 1;
@@ -181,9 +195,13 @@ export default function RoomPlan({ room, selected, readOnly = false, views, ghos
     if (selected.type === "furniture" && room.furniture.find(f => f.id === selected.id)?.kind === "window") return;  // stays in its wall
     e.preventDefault();
     const c = clampToRoom(room, { ...r, x: r.x + d[0], y: r.y + d[1] }, selected.type === "placed" ? undefined : 0);
+    const at = { x: c.x, y: c.y };
+    if (selected.type !== "placed") { onCommit?.(moved(room, selected, at)); return; }
+    const p = r as Placed, land = landing(room, { ...p, ...at });
+    if (land.kind === "ask" && onAsk) { onAsk({ id: p.id, at, on: land.on, back: { x: p.x, y: p.y }, backOn: p.on }); return; }
     // never into a spot that does not fit, but always out of one
-    if (selected.type === "placed" && !hitBy(room, r as Placed, selected.id) && hitBy(room, { ...(r as Placed), ...c }, selected.id)) return;
-    onCommit?.(moved(room, selected, { x: c.x, y: c.y }));
+    if (land.kind !== "fits" && !hitBy(room, p, p.id, p.on)) return;
+    onCommit?.(moved(room, selected, at, land.kind === "fits" ? land.on : p.on));
   };
 
   const W = room.w, D = room.d;
@@ -213,7 +231,7 @@ export default function RoomPlan({ room, selected, readOnly = false, views, ghos
       {shown.furniture.map(f => (
         <g key={f.id} opacity={f.id === ghost?.id ? 0.7 : undefined}>
           <Piece f={f} room={room} on={selected?.type === "furniture" && selected.id === f.id}
-            hot={f.id === ghost?.id || (hover?.type === "furniture" && hover.id === f.id) || (drag?.type === "furniture" && drag.id === f.id)} />
+            hot={f.id === ghost?.id || f.id === holderId || (hover?.type === "furniture" && hover.id === f.id) || (drag?.type === "furniture" && drag.id === f.id)} />
         </g>
       ))}
       <rect x={-2} y={-2} width={W + 4} height={D + 4} fill="none" stroke={C.wall} strokeWidth={4} />
@@ -222,9 +240,10 @@ export default function RoomPlan({ room, selected, readOnly = false, views, ghos
       ))}
       {shown.furniture.filter(f => f.kind === "window").map(f => <WindowMark key={f.id} f={f} room={room} on={f.id === ghost?.id || (selected?.type === "furniture" && selected.id === f.id)} />)}
       {shown.gap && <GapMark g={shown.gap} on={selected?.type === "gap" || hover?.type === "gap" || drag?.type === "gap"} />}
-      {shown.placed.map(p => {
-        const blocked = !!hitBy(dragged, p, p.id);  // a shelf piece on its way in is not there yet
+      {byStack(shown).map(p => {
+        const blocked = !!hitBy(dragged, p, p.id, p.on);  // a shelf piece on its way in is not there yet
         const on = selected?.type === "placed" && selected.id === p.id;
+        const holds = p.id === holderId;
         const v = views?.[topKey(p)];
         const pic = v && v !== "failed" ? v : null;
         // the picture's long side follows the item's long side; square-ish ones are drawn as they come
@@ -233,7 +252,9 @@ export default function RoomPlan({ room, selected, readOnly = false, views, ghos
         const line = blocked ? C.blockedLine : "var(--color-ok)";
         return (
           <g key={p.id} transform={`translate(${p.x} ${p.y})`} opacity={blocked ? 0.6 : 1}>
-            <rect x={-4} y={-4} width={p.w + 8} height={p.d + 8} rx={4} fill="none" stroke={line} strokeWidth={on ? 4 : 2.5} opacity={on ? 0.45 : 0.25} />
+            {holds
+              ? <rect x={-4} y={-4} width={p.w + 8} height={p.d + 8} rx={4} fill="none" stroke="var(--color-ink)" strokeWidth={1.5} strokeDasharray="5 4" />
+              : <rect x={-4} y={-4} width={p.w + 8} height={p.d + 8} rx={4} fill="none" stroke={line} strokeWidth={on ? 4 : 2.5} opacity={on ? 0.45 : 0.25} />}
             {pic ? (
               <>
                 <g style={blocked ? { filter: "grayscale(1)" } : undefined}>
