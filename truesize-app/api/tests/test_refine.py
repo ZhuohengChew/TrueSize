@@ -293,6 +293,44 @@ def test_a_job_that_crashed_does_not_count_as_tried(client, tmp_path):
         turns = list(s.exec(select(RefineTurn).where(RefineTurn.product_id == pid)).all())
         assert refine.tried_for_request(s, turns, s.get(Job, first)) == []
 
+def test_a_codex_job_gets_the_scripts_that_worked_on_other_products(client, tmp_path, monkeypatch):
+    """A Codex fix that worked on one product is offered to the next Codex job on another, so the same kind of fix
+    starts from a script that already worked instead of from nothing."""
+    from app import storage, versions
+    from app.agents import base
+    truth = box_model()
+    other, other_first = listing_with(client, tmp_path, truth, truth)
+    pid, first = listing_with(client, tmp_path, truth, truth)
+
+    def done_codex(product, parent, words, offered=True):
+        with Session(engine()) as s:
+            info = {"op": "codex_edit", "seller_words": words, "spec": {"part": "base", "change": "flat"}}
+            if not offered:
+                info["offered"] = False
+            j = Job(product_id=product, kind="codex_edit", parent_job_id=parent, state="ready", edit_json=json.dumps(info))
+            s.add(j); s.commit(); s.refresh(j)
+            f = storage.abs_path(f"{versions.job_dir(j)}/script.py")
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(f"# fix for: {words}\n")
+
+    done_codex(other, other_first, "the base wobbles, make it flat")
+    done_codex(other, other_first, "make the top rounder", offered=False)  # scored worse: never offered, not reused
+    done_codex(pid, first, "this product's own earlier fix")  # same product: already sent as history
+
+    monkeypatch.setattr(config, "AGENT_MODE", "live")
+    monkeypatch.setattr(config, "OPENAI_API_KEY", "test-key")
+    spec = {"part": "base", "change": "flat", "done_when": "it sits flat"}
+    monkeypatch.setattr(base, "call_tool", lambda *a, **k: base.ToolCall("codex_edit", {"reply": "Asking Codex.", "spec": spec}, 1))
+    raw = scoring.load_mesh(tmp_path / f"raw_{pid}.glb")
+    out = say(client, pid, "the base should be flat", final_point(raw, [0.0, -2.0, 0.0]))
+    assert out["tool"] == "codex_edit", out
+    job = client.post("/api/worker/claim", headers=TOKEN).json()
+    assert job["kind"] == "codex_edit"
+    [entry] = job["library"]
+    assert entry["seller_words"] == "the base wobbles, make it flat"
+    assert entry["script"] == "# fix for: the base wobbles, make it flat\n" and entry["spec"]["part"] == "base"
+
+
 # ------------------------------------------------------------------------------------------------ photos in the chat
 
 def jpg() -> bytes:
