@@ -1,0 +1,6 @@
+numpy
+trimesh
+opencv-python
+pillow
+rembg
+onnxruntime
