@@ -69,9 +69,11 @@ class ArActivity : AppCompatActivity() {
     private lateinit var hintText: TextView
     private lateinit var placedHint: View
     private lateinit var actions: View
+    private lateinit var lightButton: TextView
 
     private var step = Step.LOADING
     private var modelNode: ModelNode? = null
+    private var deskLampLight: DeskLampLight? = null
     private var previewNode: Node? = null
     private var anchorNode: AnchorNode? = null
     private var lastHit: Target? = null
@@ -92,6 +94,7 @@ class ArActivity : AppCompatActivity() {
         hintText = findViewById(R.id.hintText)
         placedHint = findViewById(R.id.placedHint)
         actions = findViewById(R.id.actions)
+        lightButton = findViewById(R.id.lampLight)
 
         val root = findViewById<FrameLayout>(R.id.root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
@@ -104,6 +107,10 @@ class ArActivity : AppCompatActivity() {
         findViewById<View>(R.id.close).setOnClickListener { finish() }
         findViewById<View>(R.id.done).setOnClickListener { finish() }
         findViewById<View>(R.id.move).setOnClickListener { pickUp() }
+        lightButton.setOnClickListener {
+            deskLampLight?.toggle()
+            refreshLightButton()
+        }
 
         sceneView = ARSceneView(
             context = this,
@@ -244,6 +251,7 @@ class ArActivity : AppCompatActivity() {
             sceneView.addChildNode(preview)
             previewNode = preview
             modelNode = node
+            deskLampLight = DeskLampLight.attach(node, sceneView.modelLoader)
             step = Step.SCANNING
             refreshHint()
         }
@@ -266,11 +274,18 @@ class ArActivity : AppCompatActivity() {
     }
 
     private fun clearModel() {
+        deskLampLight?.detach(sceneView.modelLoader)
+        deskLampLight = null
         anchorNode?.let { sceneView.removeChildNode(it); it.destroy() }
         previewNode?.let { sceneView.removeChildNode(it) }
         modelNode?.destroy()
         previewNode?.destroy()
         anchorNode = null; previewNode = null; modelNode = null; lastHit = null
+    }
+
+    override fun onDestroy() {
+        deskLampLight?.cancelFade()
+        super.onDestroy()
     }
 
     // ---------------------------------------------------------------- per frame
@@ -464,11 +479,18 @@ class ArActivity : AppCompatActivity() {
         card.visibility = if (placed) View.GONE else View.VISIBLE
         placedHint.visibility = if (placed) View.VISIBLE else View.GONE
         actions.visibility = if (placed) View.VISIBLE else View.GONE
+        refreshLightButton()
         aim.visibility = if (step == Step.SCANNING || step == Step.AIMING) View.VISIBLE else View.GONE
         spinner.visibility = if (step == Step.LOADING || step == Step.SCANNING) View.VISIBLE else View.GONE
         hintTitle.text = title
         hintText.text = text ?: ""
         hintText.visibility = if (text.isNullOrBlank()) View.GONE else View.VISIBLE
+    }
+
+    private fun refreshLightButton() {
+        val lamp = deskLampLight
+        lightButton.visibility = if (step == Step.PLACED && lamp != null) View.VISIBLE else View.GONE
+        lightButton.setText(if (lamp?.isOn == true) R.string.light_off else R.string.light_on)
     }
 
     private fun fail(title: String, text: String?) {
@@ -479,6 +501,7 @@ class ArActivity : AppCompatActivity() {
         aim.visibility = View.GONE
         placedHint.visibility = View.GONE
         actions.visibility = View.GONE
+        refreshLightButton()
         hintTitle.text = title
         hintText.text = text ?: ""
         hintText.visibility = if (text.isNullOrBlank()) View.GONE else View.VISIBLE

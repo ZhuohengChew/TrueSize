@@ -13,6 +13,8 @@
     <string name="hint_placed">Drag to move · twist with two fingers to turn</string>
     <string name="move">Move</string>
     <string name="done">Done</string>
+    <string name="light_on">Turn light on</string>
+    <string name="light_off">Turn light off</string>
     <string name="no_model_title">Open this from a product page</string>
     <string name="no_model_text">In the shop, tap “View in your room” on a product with a real size.</string>
     <string name="load_failed_title">The 3D model could not be loaded</string>

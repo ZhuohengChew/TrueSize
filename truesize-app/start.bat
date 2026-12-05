@@ -17,12 +17,12 @@ if not exist "web\node_modules" (
   popd
 )
 if not exist "api\.env" copy "api\.env.example" "api\.env" >nul
-if not exist "api\data\truesize.db" (
-  echo Loading the demo listings...
-  pushd api
-  .venv\Scripts\python -m seed.seed || goto :fail
-  popd
-)
+rem Keep the shared demo database and add the lamp once on existing installs.
+set "seed_args=--if-missing"
+if exist "api\data\truesize.db" set "seed_args=--if-missing --only desk_lamp"
+pushd api
+.venv\Scripts\python -m seed.seed %seed_args% || goto :fail
+popd
 
 start "TrueSize backend" cmd /k "cd /d "%~dp0api" && .venv\Scripts\python -m uvicorn app.main:app --port 8000"
 if /i "%~1"=="dev" (
