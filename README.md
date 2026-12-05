@@ -1,0 +1,114 @@
+# TrueSize AR
+
+**See if it fits before you buy. Build the 3D listing with the phone you already have.**
+
+TrueSize AR is a Shopee-style marketplace prototype for the **Sea × OpenAI Regional Codex Hackathon, Malaysia · 5 December 2026**. Sellers turn product photos and measurements, or a LiDAR scan, into a 3D listing. Buyers can compare colours, check the fit in a floor plan, and place the item at real size through their phone camera.
+
+[Try the demo](#try-the-demo) · [Run locally](#run-locally) · [How it works](#how-it-works) · [Use of Codex](#use-of-codex)
+
+## Why it matters
+
+A product photo shows what an ottoman looks like. It leaves the buyer to work out whether it will fit between their bed and wardrobe. Small sellers can measure the item and take photos, but producing a 3D model takes a different set of tools. TrueSize gives sellers a way to make and check that model, and gives buyers the finished dimensions and a space of their own to try it in.
+
+**Build direction · AI-Native Products & Operations.** AI reads listing details, guides photo capture, checks the generated model, and helps the seller repair it. The quality check uses seller-supplied evidence and can retry a weak result or ask for a specific retake. Code measures the model and computes fit. The seller chooses which version to publish.
+
+![Four photos of a gaming mouse above six renders of the 130.1 × 75.1 × 42.5 mm model](TrueSize_3D_Generation/results/mouseB/compare_photos_vs_model.jpg)
+
+*Photo-to-3D reference result from the repo. The model was fitted to the measured dimensions of the mouse.*
+
+## Try the demo
+
+The checked-in catalogue includes the ottoman, gaming mice, and a controller. Start the app using the steps below, then follow either path.
+
+### Buyer · will it fit?
+
+1. Search for **ottoman** and open **View in 3D**. Use **How we check** to inspect the size evidence.
+2. Open **Compare colours**. Turn one model to compare both at the same angle and scale.
+3. Choose **Try it in my room** and start with the **Sample bedroom**. Drag the ottoman around the plan to see where it clears or hits furniture. Drop a smaller product onto furniture to try a stacked layout.
+4. On a compatible phone, choose **View in your room** and place a product through the camera at fixed scale. Use the 3D viewer and room planner on desktop.
+
+### Seller · make and repair a listing
+
+1. Go to **Seller Centre → Add a new product**. Enter the item details and its measured size.
+2. Upload front, left, back, and right photos, or use guided capture. Choose **Generate 3D model**. For the scan path, pick **3D scan** and use TrueSize Scan on a LiDAR-capable iPhone or upload a metric GLB from another scan app.
+3. Review the model and its size report. In the refine chat, describe the problem and tap the affected area. For a scan, try a request such as “Remove the slice of table under this.”
+4. Inspect **Before and after**. Choose **Keep this change** when the repair looks right, then **Hold to publish** to put the listing in the shop.
+
+## How it works
+
+```mermaid
+flowchart LR
+    P["Seller photos + measurements"] --> W["Colab · cut out, generate, texture"]
+    W --> Q["FastAPI · scale, measure, score"]
+    S["iPhone Object Capture or metric GLB"] --> M["FastAPI · measure the scan"]
+    Q --> R["Seller · review, refine, publish"]
+    M --> R
+    R --> B["Buyer · compare, check fit, place in AR"]
+```
+
+- **Photo path.** A Colab GPU worker uses Hunyuan3D-2mv for shape and Hunyuan3D-Paint for texture. The API fits the mesh to the seller’s measurements, measures the exported GLB, and checks the silhouette and proportions against the evidence. A photo model without a real size stays a shape preview. [Worker](truesize-app/worker/README.md) · [Geometry](truesize-app/api/app/geometry/true_size.py)
+- **Scan path.** TrueSize Scan uses Apple Object Capture and uploads a GLB in metres. The API preserves its scale. If a scan and the typed dimensions disagree beyond tolerance, the seller must use the scan measurements or scan again before publishing. [iOS app](truesize-app/ios) · [Scan processing](truesize-app/api/app/scan.py)
+- **Buyer fit.** My room accepts manual dimensions or a floor-plan image. GPT can read text and plan dimensions in live mode. Geometry checks clearance and footprint collisions. The Android AR app uses ARCore and the iPhone buyer flow uses Quick Look on supported devices. [Fit calculation](truesize-app/api/app/geometry/fit.py) · [Room planner](truesize-app/web/lib/plan.ts) · [Android app](truesize-app/android)
+
+The storefront uses Next.js, TypeScript, Tailwind CSS, and Google’s `<model-viewer>`. FastAPI serves the API and models. SQLite stores listings, jobs, quality reports, and model versions.
+
+## Use of Codex
+
+**During development**, we used Codex to trace the seller and buyer flows and verify the demo setup. The project’s refinement evaluation replays seller requests and checks the tool chosen, the size, and the outline against seller photos. In one live test, a side-button edit moved the tapped surface up to 2 mm. The model kept its overall dimensions and lost less than one percentage point of outline overlap in every checked view. [Evaluation scenarios](truesize-app/eval/refine/README.md) · [Live test report](truesize-app/eval/refine/results/mouseB_run_5/report.md)
+
+**Inside the product**, the refine chat can escalate to `codex exec` for custom mesh work. For a scan, Codex writes and runs a repair script on the backend host. For generated models, the Colab worker can run Codex with photo evidence and scripts that worked on earlier products. The backend checks the candidate and the seller can compare versions before keeping it. [Local scan repair](truesize-app/api/app/codex_local.py) · [Colab repair](truesize-app/worker/stage_codex.py)
+
+## Run locally
+
+Use Python 3.14 and Node.js 22 or newer. The demo catalogue runs in mock mode with the checked-in assets. It needs no OpenAI key or GPU.
+
+**Windows.** Run `.\truesize-app\start.bat dev` from the repo root. The script sets up the API and web app and can start an HTTPS tunnel if you have configured one. [Windows setup](truesize-app/README.md#run-it)
+
+**macOS or Linux.** Run the API and web app in separate terminals. Start both from your clone.
+
+```bash
+cd truesize-app/api
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+cp -n .env.example .env
+python -m uvicorn app.main:app --port 8000
+```
+
+```bash
+cd truesize-app/web
+npm ci
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). The site forwards API and asset requests to port `8000`.
+
+| To try | What to set up |
+| --- | --- |
+| Seller workflow without a GPU | From `truesize-app/`, run `api/.venv/bin/python tools/fake_worker.py --loop` (Windows uses `api\.venv\Scripts\python`). The worker returns a stored sample and marks the result as simulated. |
+| Live photo generation | Run the [Colab worker](truesize-app/worker/README.md#running-the-worker) with a T4 GPU, the site’s HTTPS address, and the matching `WORKER_TOKEN` from `api/.env`. |
+| Live GPT and custom repair | Set `AGENT_MODE=live` and `OPENAI_API_KEY` in `api/.env` for GPT. Sign in to the Codex CLI on the API host for local scan repairs. For worker-side edits, run the notebook’s optional Codex setup cell. |
+| Camera and AR on a phone | Open the site through its HTTPS tunnel. For Android’s native path, build and install [TrueSize AR](truesize-app/AGENTS.md#layout). To build the separate iPhone seller app, use the [iOS workflow](.github/workflows/ios-scan.yml). |
+
+### Run the checks
+
+```bash
+# From the repo root with the API virtual environment active
+python -m pytest -q truesize-app/api/tests
+```
+
+```bash
+# From truesize-app/web after npm ci
+npx next typegen
+npx tsc --noEmit
+npm run lint
+```
+
+## Project links and credits
+
+- **Product source.** [Web storefront](truesize-app/web) · [FastAPI backend](truesize-app/api/app) · [Colab worker](truesize-app/worker) · [Refine evaluation](truesize-app/eval/refine)
+- **Reused scanner code.** TrueSize Scan incorporates the iPhone Object Capture code from AnyView. This repository connects it to marketplace listings, checks the measured dimensions, and adds repair and seller review. [AnyView scanner source](https://github.com/goh1217/AnyView/pull/23)
+- **Reference experiments.** [Hunyuan multi-view generation](TrueSize_3D_Generation) · [Photogrammetry and metric calibration](truesize/README.md) · [Original architecture plan](docs/02-system-architecture.md)
+- **Support and contributions.** Open a repository issue with the route, steps, and device or browser. [Issue tracker](https://github.com/ZhuohengChew/TrueSize/issues) · [Contributing](CONTRIBUTING.md)
+- **Contributors.** [ZhuohengChew](https://github.com/ZhuohengChew) · [goh1217](https://github.com/goh1217) · [mkuangdotcom](https://github.com/mkuangdotcom)
+- **Demo data.** The recliner and ottoman samples credit the Amazon Berkeley Objects dataset (CC BY-NC 4.0). [Demo listing metadata](truesize-app/api/seed/seed.json)
