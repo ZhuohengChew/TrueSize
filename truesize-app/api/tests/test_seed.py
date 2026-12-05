@@ -38,3 +38,12 @@ def test_a_renamed_demo_listing_replaces_its_old_title(client):
     with Session(engine()) as s:
         assert [(p.id, p.title) for p in s.exec(select(Product)).all()] == [(first, spec("ottoman")["title"])]
     assert again == first and "Stone & Beam" not in spec("ottoman")["title"]
+
+
+def test_a_listing_without_photos_takes_its_cover_from_cover_png(client):
+    """The Xbox controller came as a model only: no photos, so the shop card uses seed/xbox/cover.png."""
+    with Session(engine()) as s:
+        p = seed.seed_one(s, spec("xbox"))
+    shown = client.get(f"/api/products/{p.id}").json()
+    assert shown["cover_url"] and shown["model"]
+    assert shown["stated_mm"] == [153.0, 102.0, 61.0]

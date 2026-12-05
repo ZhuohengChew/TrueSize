@@ -244,6 +244,30 @@ def local_edit(s: Session, p: Product, job: Job, plan: refine_agent.Plan, point,
     return (e, mesh), None
 
 
+LIBRARY_SIZE = 8
+
+
+def codex_library(s: Session, p: Product) -> list[dict]:
+    """Codex scripts that worked on other products: the job ended ready, its result was offered to the seller (it did
+    not score worse than the version it started from), and the script is on disk. Newest first. A new Codex job gets
+    them with their cases, so the same kind of fix on another product starts from a script that already worked."""
+    out = []
+    for j in s.exec(select(Job).where(Job.kind == "codex_edit", Job.state == "ready", Job.product_id != p.id)
+                    .order_by(col(Job.id).desc())):
+        info = json.loads(j.edit_json or "{}")
+        script = storage.abs_path(f"{versions.job_dir(j)}/script.py")
+        if info.get("offered") is False or not script.exists():
+            continue
+        r = s.exec(select(QAReport).where(QAReport.job_id == j.id).order_by(col(QAReport.id).desc())).first()
+        other = s.get(Product, j.product_id)
+        out.append({"product": other.title if other else "", "seller_words": info.get("seller_words") or "",
+                    "spec": info.get("spec") or {}, "score": r.score if r else None,
+                    "script": script.read_text(errors="replace")[:8000]})
+        if len(out) == LIBRARY_SIZE:
+            break
+    return out
+
+
 def worker_job(s: Session, p: Product, job: Job, plan: refine_agent.Plan, message: str, point, turns) -> Job | None:
     v = s.get(Variant, job.variant_id) if job.variant_id else None
     info = {"op": plan.tool, "by": "seller", "seller_words": message,
@@ -274,6 +298,7 @@ def worker_job(s: Session, p: Product, job: Job, plan: refine_agent.Plan, messag
                 earlier.append({"summary": t.text[:200], "score": r.score if r else None,
                                 "script": script.read_text()[:4000] if script.exists() else None})
         info["history"] = earlier
+        info["library"] = codex_library(s, p)
         info["chat"] = [{"role": t.role, "text": t.text[:300]} for t in turns[-6:]]
     if plan.tool == "codex_edit" and scan.scan_of(job, s):  # a scan needs no GPU: Codex runs on this computer
         from . import codex_local

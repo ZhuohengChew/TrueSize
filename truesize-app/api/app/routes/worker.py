@@ -71,6 +71,7 @@ def claim(s: Session = Depends(get_session)):
         out["spec"] = info.get("spec") or {}
         out["seller_words"] = info.get("seller_words") or ""
         out["history"] = info.get("history") or []
+        out["library"] = info.get("library") or []  # scripts that worked on other products, for the same kind of fix
         out["timeout_s"] = config.CODEX_TIMEOUT_SECONDS
     if job.kind == "rerun_prepared":
         out["prepare"] = info.get("prepare") or {}

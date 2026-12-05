@@ -110,7 +110,7 @@ def run_job(job):
             seconds["texture"] = stage(hb, "stage_texture.py", d / "views", d / "source.glb", d / "textured.glb")
         elif kind == "codex_edit":  # route B: Codex writes and checks an edit script on the kept version
             hb.set("texture", 20)  # the seller sees "Changing the model"
-            (d / "task.json").write_text(json.dumps({k: job.get(k) for k in ("seller_words", "spec", "history", "stated_mm")}))
+            (d / "task.json").write_text(json.dumps({k: job.get(k) for k in ("seller_words", "spec", "history", "library", "stated_mm")}))
             seconds["codex"] = stage(hb, "stage_codex.py", d, job.get("timeout_s") or 1800)
             shutil.copy(d / "out.glb", d / "textured.glb")
         else:
