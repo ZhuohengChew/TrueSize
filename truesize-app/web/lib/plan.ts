@@ -18,108 +18,11 @@ export function clampToRoom(room: Pick<Room, "w" | "d">, r: Rect, spare = SPARE)
   return { ...r, x, y };
 }
 
-/** What the rectangle runs into, with SPARE kept free. On the floor (no `on`): furniture and the products standing
- *  on the floor. On top of something: only the other products on that same thing. */
-export function hitBy(room: Room, r: Rect, selfId?: string, on?: string): string | null {
-  if (!on) for (const f of room.furniture) if (f.kind !== "window" && overlaps(r, f, SPARE)) return `the ${f.name.toLowerCase()}`;
-  for (const p of room.placed) if (p.id !== selfId && p.on === on && overlaps(r, p, SPARE)) return shortName(p.title);
+/** What the rectangle runs into: a piece of furniture or another placed product, with SPARE kept free. */
+export function hitBy(room: Room, r: Rect, selfId?: string): string | null {
+  for (const f of room.furniture) if (f.kind !== "window" && overlaps(r, f, SPARE)) return `the ${f.name.toLowerCase()}`;
+  for (const p of room.placed) if (p.id !== selfId && overlaps(r, p, SPARE)) return shortName(p.title);
   return null;
-}
-
-export const centreOn = (r: Rect, s: Rect) => {
-  const cx = r.x + r.w / 2, cy = r.y + r.d / 2;
-  return cx >= s.x && cx <= s.x + s.w && cy >= s.y && cy <= s.y + s.d;
-};
-
-/** A piece of furniture or a product by id, with the name a sentence uses for it. */
-function thing(room: Room, id: string): (Rect & { name: string }) | null {
-  const f = room.furniture.find(x => x.id === id);
-  if (f) return { x: f.x, y: f.y, w: f.w, d: f.d, name: `the ${f.name.toLowerCase()}` };
-  const p = room.placed.find(x => x.id === id);
-  return p ? { x: p.x, y: p.y, w: p.w, d: p.d, name: shortName(p.title) } : null;
-}
-
-/** What a product sits on. null on the floor, or when that thing is gone. */
-export const holderOf = (room: Room, p: Placed) => (p.on ? thing(room, p.on) : null);
-export const nameOf = (room: Room, id: string) => thing(room, id)?.name ?? "it";
-
-/** Everything stacked on `id`, however high: what sits on it, what sits on those, and so on. */
-export function stackedOn(room: Room, id: string): Placed[] {
-  const out: Placed[] = [], seen = new Set([id]);
-  for (let i = -1; i < out.length; i++) {
-    const under = i < 0 ? id : out[i].id;
-    for (const p of room.placed) if (p.on === under && !seen.has(p.id)) { seen.add(p.id); out.push(p); }
-  }
-  return out;
-}
-
-/** The products as the "In this room" list shows them: each one followed by what sits on it, one step in.
- *  Something on furniture is a step 0 row; the furniture is not in that list. */
-export function stackRows(room: Room): { p: Placed; depth: number }[] {
-  const rows: { p: Placed; depth: number }[] = [];
-  const walk = (p: Placed, depth: number) => {
-    rows.push({ p, depth });
-    for (const k of room.placed) if (k.on === p.id) walk(k, depth + 1);
-  };
-  for (const p of room.placed) if (!room.placed.some(q => q.id === p.on)) walk(p, 0);
-  return rows;
-}
-
-/** The products in drawing order: what stands on the floor or on furniture first, then what sits on those. */
-export function byStack(room: Room): Placed[] {
-  const depth = new Map(stackRows(room).map(r => [r.p.id, r.depth]));
-  return room.placed.map((p, i) => ({ p, i, n: depth.get(p.id) ?? 0 })).sort((a, b) => a.n - b.n || a.i - b.i).map(x => x.p);
-}
-
-/** The topmost thing under the middle of a product that it could be put on: another product, or furniture other
- *  than a door or a window. Never the product itself or anything stacked on it. */
-function underneath(room: Room, p: Placed): string | undefined {
-  const skip = new Set([p.id, ...stackedOn(room, p.id).map(x => x.id)]);
-  for (const q of byStack(room).reverse()) if (!skip.has(q.id) && centreOn(p, q)) return q.id;
-  for (const f of [...room.furniture].reverse()) if (f.kind !== "door" && f.kind !== "window" && centreOn(p, f)) return f.id;
-  return undefined;
-}
-
-/** Where a product being moved ends up if let go here: on `on`, the thing under its middle (none: the floor).
- *  fits: on the floor or what it already sits on, with nothing in the way. ask: on something new with room on it;
- *  the buyer is asked first. blocked: something is in the way. */
-export type Landing = { kind: "fits" | "blocked"; on?: string } | { kind: "ask"; on: string };
-export function landing(room: Room, p: Placed): Landing {
-  const on = underneath(room, p);
-  if (hitBy(room, p, p.id, on)) return { kind: "blocked", on };
-  return on === undefined || on === p.on ? { kind: "fits", on } : { kind: "ask", on };
-}
-
-/** The room with the furniture or product `id` moved to `at`, and everything stacked on it moved along.
- *  A moved product sits on `on` afterwards (none: the floor). */
-export function moveWithStack(room: Room, id: string, at: { x: number; y: number }, on?: string): Room {
-  const r = room.furniture.find(f => f.id === id) ?? room.placed.find(p => p.id === id);
-  if (!r) return room;
-  const dx = at.x - r.x, dy = at.y - r.y, kids = new Set(stackedOn(room, id).map(p => p.id));
-  return {
-    ...room,
-    furniture: room.furniture.map(f => (f.id === id ? { ...f, x: at.x, y: at.y } : f)),
-    placed: room.placed.map(p => (p.id === id ? { ...p, x: at.x, y: at.y, on }
-      : kids.has(p.id) ? { ...p, ...clampToRoom(room, { x: p.x + dx, y: p.y + dy, w: p.w, d: p.d }) } : p)),
-  };
-}
-
-/** The room with product `id` turned a quarter onto `spot` (its new rect, w and d swapped), and everything stacked
- *  on it turned along around its middle. */
-export function turnWithStack(room: Room, id: string, spot: Rect): Room {
-  const p = room.placed.find(x => x.id === id);
-  if (!p) return room;
-  const cx = p.x + p.w / 2, cy = p.y + p.d / 2, nx = spot.x + spot.w / 2, ny = spot.y + spot.d / 2;
-  const kids = new Set(stackedOn(room, id).map(k => k.id));
-  return {
-    ...room,
-    placed: room.placed.map(x => {
-      if (x.id === id) return { ...x, x: spot.x, y: spot.y, w: spot.w, d: spot.d };
-      if (!kids.has(x.id)) return x;
-      const ox = x.x + x.w / 2 - cx, oy = x.y + x.d / 2 - cy;
-      return { ...x, ...clampToRoom(room, { x: nx - oy - x.d / 2, y: ny + ox - x.w / 2, w: x.d, d: x.w }) };
-    }),
-  };
 }
 
 export const shortName = (title: string) => {
@@ -131,21 +34,17 @@ const inside = (r: Rect, g: Rect) => r.x >= g.x - 0.01 && r.y >= g.y - 0.01 && r
 
 export type Verdict =
   | { kind: "blocked"; by: string }
-  | { kind: "on"; name: string; over: boolean }
   | { kind: "gap"; left: number; right: number }
   | { kind: "tight"; side: "width" | "depth"; short: number }
   | { kind: "floor" };
 
-/** Where a placed product stands: blocked by something; on top of something (over: wider than its top, so it
- *  hangs over the edge); in the gap with SPARE free on both sides and behind it (the backend fit check's rule);
- *  in the gap but too tight (short: how much wider the gap would need to be, 0 when it is only placed off centre);
- *  or on open floor. */
+/** Where a placed product stands: blocked by something; in the gap with SPARE free on both sides and behind it
+ *  (the backend fit check's rule); in the gap but too tight (short: how much wider the gap would need to be,
+ *  0 when it is only placed off centre); or on open floor. */
 export function verdict(room: Room, p: Placed): Verdict {
   if (!inside(p, { x: 0, y: 0, w: room.w, d: room.d })) return { kind: "blocked", by: "the wall" };
-  const holder = holderOf(room, p);
-  const by = hitBy(room, p, p.id, holder ? p.on : undefined);
+  const by = hitBy(room, p, p.id);
   if (by) return { kind: "blocked", by };
-  if (holder) return { kind: "on", name: holder.name, over: !inside(p, holder) };
   const g = room.gap;
   if (g && inside(p, g)) {
     const left = round1(p.x - g.x), right = round1(g.x + g.w - p.x - p.w);

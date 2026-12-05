@@ -1,7 +1,7 @@
 "use client";
 import { useSyncExternalStore } from "react";
 import type { Badge } from "./api";
-import { byStack, centreOn, clampToRoom, findSpot, gapSpot, hitBy, holderOf, moveWithStack, type Rect } from "./plan";
+import { findSpot, gapSpot, hitBy, type Rect } from "./plan";
 
 /** The buyer's rooms, kept in this browser like the cart. Saving rooms per person would be a data-model change,
  *  so for the demo the browser is enough. Every size is in cm, on a plan seen from above: x runs along the back
@@ -12,11 +12,10 @@ export type Kind = "bed" | "wardrobe" | "desk" | "sofa" | "table" | "chair" | "c
 export type Furniture = { id: string; kind: Kind; name: string; x: number; y: number; w: number; d: number };
 /** The free space the buyer wants to fill, for example the gap between the wall and the bed. */
 export type Gap = { name: string; x: number; y: number; w: number; d: number };
-/** A product tried in the room. w and d are its measured floor size as it stands now (turning swaps them).
- *  on: the id of the furniture or product it sits on, for example a lamp on a bedside table; absent on the floor. */
+/** A product tried in the room. w and d are its measured floor size as it stands now (turning swaps them). */
 export type Placed = {
   id: string; productId: number; variantId: number | null; title: string; cover: string | null; badge: Badge | null;
-  w: number; d: number; x: number; y: number; on?: string;
+  w: number; d: number; x: number; y: number;
 };
 export type Room = { id: string; name: string; w: number; d: number; furniture: Furniture[]; gap: Gap | null; placed: Placed[] };
 type Store = { rooms: Room[]; active: string | null };
@@ -211,30 +210,6 @@ function nearestFree(room: Room, r: Rect, alongWall = false): Rect {
   return best ?? r;
 }
 
-/** A product taken off what it sits on: where it is when that floor spot is free, else on the free floor spot
- *  nearest to it, with what sits on it moving along. null when the floor has no room for it. */
-export function offToFloor(room: Room, id: string): Room | null {
-  const p = room.placed.find(x => x.id === id);
-  if (!p) return null;
-  const others = { ...room, gap: null, placed: room.placed.filter(x => x.id !== id) };
-  const spot = nearestFree(others, clampToRoom(room, p));
-  return hitBy(others, spot) ? null : moveWithStack(room, id, spot);
-}
-
-/** A product whose support is gone, or no longer under its middle (moved, turned, resized or removed), goes back
- *  to the floor. Supports first, so what sits on a product that moves goes along with it. */
-export function settle(room: Room): Room {
-  let r = room;
-  for (const { id } of byStack(room)) {
-    const p = r.placed.find(x => x.id === id);
-    if (!p?.on) continue;
-    const holder = holderOf(r, p);
-    if (holder && centreOn(p, holder)) continue;
-    r = offToFloor(r, id) ?? moveWithStack(r, id, p);
-  }
-  return r;
-}
-
 /** A shelf piece in the room. With a point (where it was dropped on the plan) it goes on the free spot nearest
  *  to it; without one, on the first free spot. A window goes in the wall nearest the point (the back wall without
  *  one), a door in the front wall, where the plan draws its swing, clear of the doors already there. */
@@ -303,11 +278,9 @@ export function duplicateRoom(id: string): Room | null {
   const s = read();
   const r = s.rooms.find(x => x.id === id);
   if (!r) return null;
-  const ids = new Map([...r.furniture, ...r.placed].map(x => [x.id, newId()]));
   const copy: Room = {
     ...r, id: newId(), name: freeName(s.rooms, r.name), gap: r.gap ? { ...r.gap } : null,
-    furniture: r.furniture.map(f => ({ ...f, id: ids.get(f.id)! })),
-    placed: r.placed.map(p => ({ ...p, id: ids.get(p.id)!, on: p.on && ids.get(p.on) })),
+    furniture: r.furniture.map(f => ({ ...f, id: newId() })), placed: r.placed.map(p => ({ ...p, id: newId() })),
   };
   saveRoom(copy);
   return copy;
@@ -344,7 +317,6 @@ export function placeInRoom(roomId: string, item: Omit<Placed, "id" | "x" | "y">
     ...item, id, w: turned ? item.d : item.w, d: turned ? item.w : item.d,
     x: spot?.x ?? Math.max(0, (room.w - item.w) / 2), y: spot?.y ?? Math.max(0, (room.d - item.d) / 2),
   };
-  // what sat on it before goes back to the floor
-  saveRoom(settle({ ...others, placed: [...others.placed, placed] }));  // trying a product in a room does not change the room the shop checks
+  saveRoom({ ...others, placed: [...others.placed, placed] });  // trying a product in a room does not change the room the shop checks
   return id;
 }

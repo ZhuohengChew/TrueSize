@@ -5,15 +5,15 @@ import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "
 import { useApi, type ProductCard } from "@/lib/api";
 import { rm } from "@/lib/format";
 import { fitId, useGapFits } from "@/lib/gapFit";
-import { clampToRoom, findSpot, hitBy, nameOf, shortName, SPARE, stackRows, turnWithStack, verdict, type Rect } from "@/lib/plan";
+import { clampToRoom, findSpot, hitBy, shortName, SPARE, verdict } from "@/lib/plan";
 import { useTopViews } from "@/lib/topView";
 import {
-  inSentence, offToFloor, placeInRoom, plainName, setActiveRoom, settle, shelfItemOf, shelfPiece, standardOf, updateRoom, useRooms,
+  inSentence, placeInRoom, plainName, setActiveRoom, shelfItemOf, shelfPiece, standardOf, updateRoom, useRooms,
   type Furniture, type Placed, type Room, type ShelfItem, type ShelfSize,
 } from "@/lib/room";
 import FurnitureShelf, { type CarryPhase } from "./FurnitureShelf";
 import { BackIcon, BagIcon, ChevronIcon, CrossCircle, CubeIcon, EditIcon, RoomIcon, RulerIcon, TickCircle, TurnIcon } from "./icons";
-import RoomPlan, { moved, type StackAsk, type Target } from "./RoomPlan";
+import RoomPlan, { type Target } from "./RoomPlan";
 import Sheet from "./Sheet";
 
 const f1 = (v: number) => `${Math.round(v * 10) / 10} cm`;
@@ -21,9 +21,8 @@ const CARD = "rounded-2xl bg-surface p-4 ring-1 ring-inset ring-card-line";
 const field = "h-12 w-full rounded-xl bg-surface px-3.5 text-[15px] outline-none ring-1 ring-inset ring-line focus:ring-ink";
 const SMALL_BTN = "inline-flex h-11 items-center gap-1.5 rounded-[10px] px-3 text-[13.5px] font-semibold ring-1 ring-inset ring-line hover:ring-ink";
 
-/** What the plan says about one product where it stands. Honest words: "It fits" only on a checked size.
- *  fresh: it is being dragged over something new to sit on, so it is not on it yet. */
-function PlanResult({ room, item, fresh = false }: { room: Room; item: Placed; fresh?: boolean }) {
+/** What the plan says about one product where it stands. Honest words: "It fits" only on a checked size. */
+function PlanResult({ room, item }: { room: Room; item: Placed }) {
   const v = verdict(room, item);
   const checked = item.badge === "verified";
   const likely = checked ? null : <p>The size is the seller&apos;s number, so this fit is likely, not checked.</p>;
@@ -31,13 +30,6 @@ function PlanResult({ room, item, fresh = false }: { room: Room; item: Placed; f
   if (v.kind === "blocked") {
     mark = <CrossCircle size={36} fill="var(--color-muted)" />; soft = "bg-sunken";
     title = "Doesn't fit here"; sub = `Hits ${v.by}`; note = <p>Let go and it goes back to the last spot that fits.</p>;
-  } else if (v.kind === "on") {
-    mark = <TickCircle size={36} fill="var(--color-muted)" />; soft = "bg-sunken";
-    title = fresh ? "Put it on top?" : "On top"; sub = fresh ? `Let go to put it on ${v.name}` : `On ${v.name}`;
-    const over = v.over ? <p>It is bigger than the top of {v.name}, so it hangs over the edge.</p> : null;
-    note = fresh
-      ? <><p>You are asked first. Cancel sends it back.</p>{over}</>
-      : <><p>It moves with {v.name}. Drag it off to put it back on the floor.</p>{over}</>;
   } else if (v.kind === "tight") {
     mark = <CrossCircle size={36} fill="var(--color-muted)" />; soft = "bg-sunken";
     title = "Too tight here";
@@ -177,9 +169,6 @@ export default function RoomView() {
   const [form, setForm] = useState({ name: "", w: "", d: "" });
   const [note, setNote] = useState<string | null>(null);
   const [carry, setCarry] = useState<Carry | null>(null);
-  // a product let go on something new, waiting for the buyer to say yes or no
-  const [asking, setAsking] = useState<StackAsk | null>(null);
-  const askButton = useRef<HTMLButtonElement>(null);
   const carryFrom = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const planBox = useRef<HTMLElement>(null);
   // each placed product seen from above, drawn from its own 3D model behind the plan
@@ -190,7 +179,6 @@ export default function RoomView() {
     const t = setTimeout(() => setNote(null), 2600);
     return () => clearTimeout(t);
   }, [note]);
-  useEffect(() => { if (asking) askButton.current?.focus({ preventScroll: true }); }, [asking]);
 
   if (!rooms) return <div className="mx-auto max-w-6xl px-4 py-5"><div className="skeleton h-[70vh] rounded-2xl" /></div>;
   if (!room) {
@@ -203,7 +191,7 @@ export default function RoomView() {
     );
   }
 
-  const save = (r: Room) => updateRoom(r.id, () => settle(r));
+  const save = (r: Room) => updateRoom(r.id, () => r);
   const picked = selected?.type === "placed" ? room.placed.find(p => p.id === selected.id) ?? null : null;
   const shownItem = preview ?? picked ?? room.placed[room.placed.length - 1] ?? null;
   const open = (e: Exclude<Editing, null>) => {
@@ -219,36 +207,17 @@ export default function RoomView() {
   const turn = (p: Placed) => {
     const others = { ...room, placed: room.placed.filter(x => x.id !== p.id) };
     const cx = p.x + p.w / 2, cy = p.y + p.d / 2;
-    let spot: Rect = clampToRoom(room, { x: cx - p.d / 2, y: cy - p.w / 2, w: p.d, d: p.w });
-    if (hitBy(others, spot, undefined, p.on)) {
-      if (p.on) { setNote(`There is no room to turn it on ${nameOf(room, p.on)}.`); return; }
+    let spot = clampToRoom(room, { x: cx - p.d / 2, y: cy - p.w / 2, w: p.d, d: p.w });
+    if (hitBy(others, spot)) {
       const free = findSpot(others, p.d, p.w);
       if (!free) { setNote("There is no free spot for it turned."); return; }
       spot = free;
     }
-    save(turnWithStack(room, p.id, spot));
+    save({ ...room, placed: room.placed.map(x => (x.id === p.id ? { ...x, w: p.d, d: p.w, x: spot.x, y: spot.y } : x)) });
   };
-
-  const toFloor = (p: Placed) => {
-    const next = offToFloor(room, p.id);
-    if (next) save(next); else setNote("There is no free spot on the floor for it.");
-  };
-
-  // the question only stands while the product is still in the room
-  const askedItem = asking ? room.placed.find(p => p.id === asking.id) ?? null : null;
-  const ask = askedItem ? asking : null;
-  // yes: it goes on top where it was let go; no: back to the last spot that fitted
-  const answer = (yes: boolean) => {
-    if (!ask) return;
-    const t: Target = { type: "placed", id: ask.id };
-    save(yes ? moved(room, t, ask.at, ask.on) : moved(room, t, ask.back, ask.backOn));
-    setAsking(null);
-  };
-  const planRoom = ask ? moved(room, { type: "placed", id: ask.id }, ask.at, ask.on) : room;
-  const fresh = !!preview?.on && preview.on !== room.placed.find(p => p.id === preview.id)?.on;
 
   const label = `Room plan of the ${inSentence(room.name, "room")} seen from above, ${room.w} by ${room.d} cm. ` + (shownItem
-    ? (() => { const v = verdict(room, shownItem); return v.kind === "blocked" ? `${shortName(shownItem.title)} is over ${v.by}, so it is greyed out. Drag it, or use the arrow keys, to move it.` : `${shortName(shownItem.title)} ${v.kind === "on" ? `sits on ${v.name}` : v.kind === "gap" ? "sits in the gap" : v.kind === "tight" ? "is too tight for the gap" : "is on open floor"}. Drag it, or use the arrow keys, to try another spot.`; })()
+    ? (() => { const v = verdict(room, shownItem); return v.kind === "blocked" ? `${shortName(shownItem.title)} is over ${v.by}, so it is greyed out. Drag it, or use the arrow keys, to move it.` : `${shortName(shownItem.title)} ${v.kind === "gap" ? "sits in the gap" : v.kind === "tight" ? "is too tight for the gap" : "is on open floor"}. Drag it, or use the arrow keys, to try another spot.`; })()
     : "No product placed yet.");
 
   const saveForm = () => {
@@ -344,22 +313,11 @@ export default function RoomView() {
               <span className="md:hidden">Drag a product to try a spot. Hold furniture to move it.</span>
               <span className="max-md:hidden">Drag anything to move it. Rest the pointer on it to measure.</span>
             </p>
-            <RoomPlan room={planRoom} selected={selected ?? (shownItem ? { type: "placed", id: shownItem.id } : null)} label={label}
-              readOnly={!!ask} holder={ask?.on} views={views} ghost={carry?.ghost}
-              onSelect={setSelected} onCommit={save} onPreview={setPreview} onAsk={setAsking} />
+            <RoomPlan room={room} selected={selected ?? (shownItem ? { type: "placed", id: shownItem.id } : null)} label={label}
+              views={views} ghost={carry?.ghost} onSelect={setSelected} onCommit={save} onPreview={setPreview} />
           </section>
-          {ask && askedItem ? (
-            <div role="alertdialog" aria-labelledby="stack-ask" aria-describedby="stack-ask-note" onKeyDown={e => { if (e.key === "Escape") answer(false); }}
-              className="rounded-[14px] bg-surface px-4 py-3.5 ring-2 ring-inset ring-ink">
-              <p id="stack-ask" className="text-[17px] font-bold leading-snug">Put {shortName(askedItem.title)} on {nameOf(room, ask.on)}?</p>
-              <p id="stack-ask-note" className="mt-0.5 text-[13px] text-muted">It then moves with {nameOf(room, ask.on)}. Drag it off any time to put it back on the floor.</p>
-              <div className="mt-3 flex gap-2">
-                <button ref={askButton} onClick={() => answer(true)} className="h-11 flex-1 rounded-xl bg-brand text-[15px] font-bold text-white hover:bg-brand-dark">Put it on top</button>
-                <button onClick={() => answer(false)} className={SMALL_BTN}>Cancel</button>
-              </div>
-            </div>
-          ) : shownItem
-            ? <PlanResult room={preview ? { ...room, placed: room.placed.map(p => (p.id === preview.id ? preview : p)) } : room} item={shownItem} fresh={fresh} />
+          {shownItem
+            ? <PlanResult room={preview ? { ...room, placed: room.placed.map(p => (p.id === preview.id ? preview : p)) } : room} item={shownItem} />
             : <ActionRow icon={<CubeIcon size={18} />} label="Try a product here" hint="Open a product and tap Try it in my room" href="/" />}
         </div>
 
@@ -367,17 +325,14 @@ export default function RoomView() {
           {room.placed.length > 0 && (
             <section className={CARD} aria-labelledby="placed-title">
               <h2 id="placed-title" className="text-[17px] font-bold">In this room</h2>
-              <p className="mt-0.5 text-[13px] text-muted">Drop a product on furniture or on another product to stack it.</p>
               <ul className="mt-2 divide-y divide-rule">
-                {/* what sits on a product is listed under it, one step in, like layers */}
-                {stackRows(room).map(({ p, depth }) => {
+                {room.placed.map(p => {
                   const v = verdict(room, p);
                   const on = shownItem?.id === p.id;
-                  const word = v.kind === "blocked" ? `Hits ${v.by}` : v.kind === "on" ? `On ${v.name}` : v.kind === "tight" ? "Too tight for the gap"
+                  const word = v.kind === "blocked" ? `Hits ${v.by}` : v.kind === "tight" ? "Too tight for the gap"
                     : v.kind === "gap" ? (p.badge === "verified" ? "Fits the gap" : "Likely fits the gap") : "On open floor";
                   return (
-                    <li key={p.id} className="flex gap-3 py-3" style={depth ? { paddingLeft: 6 + (depth - 1) * 22 } : undefined}>
-                      {depth > 0 && <span aria-hidden="true" className="-mr-1.5 -mt-3 h-10 w-3 shrink-0 rounded-bl-md border-b-2 border-l-2 border-line" />}
+                    <li key={p.id} className="flex gap-3 py-3">
                       <button onClick={() => setSelected({ type: "placed", id: p.id })} aria-pressed={on}
                         className={`grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-[10px] bg-surface ring-inset ${on ? "ring-2 ring-ink" : "ring-1 ring-card-line"}`}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -389,7 +344,6 @@ export default function RoomView() {
                         <div className="mt-1.5 flex flex-wrap gap-2">
                           <button onClick={() => turn(p)} className={SMALL_BTN}><TurnIcon size={16} />Turn</button>
                           <Link href={`/product/${p.productId}${p.variantId ? `?colour=${p.variantId}` : ""}`} className={SMALL_BTN}>View</Link>
-                          {p.on && <button onClick={() => toFloor(p)} className={SMALL_BTN}>Put on floor</button>}
                           <button onClick={() => { save({ ...room, placed: room.placed.filter(x => x.id !== p.id) }); setSelected(null); }}
                             className="h-11 px-2 text-[13.5px] font-semibold text-muted hover:text-ink">Remove</button>
                         </div>
