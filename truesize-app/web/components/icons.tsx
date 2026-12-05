@@ -137,3 +137,12 @@ export const SheetIcon = ({ size, ...p }: P) => (
 export const EyeOffIcon = ({ size, ...p }: P) => (
   <svg {...base(size, p)}><path d="M3 3l18 18M10.600 6.100A10 10 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-2.600 3.200M6.600 7.600C4.300 9.200 3 12 3 12s4 6 9 6a9 9 0 0 0 4-.900" /></svg>
 );
+/** 3D scan: a cube inside the camera's corners, with the scan line across it */
+export const ScanIcon = ({ size, ...p }: P) => (
+  <svg {...base(size, p)}>
+    <path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3" />
+    <path d="m12 6.5 5 2.75v5.5L12 17.5l-5-2.75v-5.5z" /><path d="M7 9.25 12 12l5-2.75M12 12v5.5" />
+    <path d="M2.5 12h2M19.5 12h2" strokeDasharray="1 1.6" />
+  </svg>
+);
+

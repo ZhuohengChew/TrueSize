@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { send, useApi, type SellerProduct } from "@/lib/api";
-import { cm, pct } from "@/lib/format";
+import { cm, pct, sizeLine } from "@/lib/format";
 import HoldButton from "../HoldButton";
 import ModelStage from "../ModelStage";
 import Sheet from "../Sheet";
@@ -15,7 +15,7 @@ import SidePhotos from "./SidePhotos";
 import { LoadState, Notice, SellerShell } from "./Steps";
 
 type Event = { id: number; agent: string; decision: string; at: string; job_id: number | null };
-const WHO: Record<string, string> = { pipeline: "System", seller: "You", qa_agent: "QA agent", listing_reader: "Listing reader", capture_copilot: "Capture copilot", fit_assistant: "Fit assistant", size_check: "Size check" };
+const WHO: Record<string, string> = { pipeline: "System", seller: "You", qa_agent: "QA agent", listing_reader: "Listing reader", capture_copilot: "Capture copilot", fit_assistant: "Fit assistant", size_check: "Size check", scan: "3D scan" };
 
 function Timeline({ id, version }: { id: number; version: string }) {
   const { data } = useApi<{ items: Event[] }>(`/api/seller/products/${id}/timeline?v=${version}`);
@@ -115,6 +115,15 @@ export default function ReviewStep() {
   }
 
   const m = p.model, qa = p.qa, live = p.status === "live", generating = !!p.job?.active;
+  const scan = p.scan; // the model is the seller's LiDAR scan: no photos to compare, nothing for the AI to fix
+  const useScanSize = async () => {
+    if (!scan) return;
+    const [l, w, h] = scan.scan_mm;
+    setBusy("scan-size"); setFailure(null);
+    try { setFresh(await send<SellerProduct>("PATCH", `/api/seller/products/${p.id}`, { length_mm: l, width_mm: w, height_mm: h, size_source: "scan" })); }
+    catch (e) { setFailure((e as Error).message); }
+    setBusy(null);
+  };
   const ratiosKnown = qa?.wl_error != null && qa?.hl_error != null;
   const compare = p.photos.filter(x => x.url);
   const ok = (v: boolean) => (v ? "text-ok-text" : "text-ink");
@@ -127,7 +136,7 @@ export default function ReviewStep() {
       {p.simulated && (
         <Notice tone="warn"><b>Sample model.</b> This was made by the test generator, which returns a stored sample whatever the photos are. It is not built from your photos. Run the Colab worker for a real model.</Notice>
       )}
-      <QaNotice p={p} busy={!!busy} onConfirmSize={() => act("confirm", "confirm-size")} />
+      <QaNotice p={p} busy={!!busy} onConfirmSize={() => act("confirm", "confirm-size")} onUseScanSize={useScanSize} />
       {generating && <Notice tone="info">A new 3D model is being generated. This one stays until the new one is ready. <Link href={`/seller/${p.id}/generate`} className="font-semibold underline">View progress</Link></Notice>}
 
       <div className="grid gap-3 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
@@ -146,8 +155,10 @@ export default function ReviewStep() {
             className="mt-3 flex items-center gap-3 rounded-lg border-2 border-brand bg-brand-soft px-4 py-3 hover:bg-white">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand text-lg font-bold text-white" aria-hidden>✦</span>
             <span className="min-w-0 flex-1">
-              <span className="block text-sm font-bold text-brand">Something wrong? Fix the model with AI</span>
-              <span className="block text-xs text-muted">Tap the part, say what to change in your own words, paste a close-up photo. Opens in a full page.</span>
+              <span className="block text-sm font-bold text-brand">{scan ? "Scan not clean? Fix it with AI" : "Something wrong? Fix the model with AI"}</span>
+              <span className="block text-xs text-muted">{scan
+                ? "Say what to fix: a hole, a bit of the table, loose pieces, a rough patch. Codex can write a fix for anything else."
+                : "Tap the part, say what to change in your own words, paste a close-up photo. Opens in a full page."}</span>
             </span>
             <span aria-hidden className="text-xl text-brand">›</span>
           </Link>
@@ -165,7 +176,17 @@ export default function ReviewStep() {
                 <div key={k} className="rounded-xl bg-page px-3 py-2"><dt className="text-[12.5px] text-muted">{k}</dt><dd className="text-lg font-bold leading-tight">{cm(v)}</dd></div>
               ))}
             </dl>
-            {qa && (
+            {scan && (
+              <table className="mt-3 w-full text-sm">
+                <tbody className="divide-y divide-line">
+                  <tr><td className="py-2 text-muted">3D scan (LiDAR)</td><td className="num py-2 text-right font-semibold">{sizeLine(scan.scan_mm)}</td></tr>
+                  <tr><td className="py-2 text-muted">Typed</td>
+                    <td className={`num py-2 text-right font-semibold ${scan.match === true ? "text-ok-text" : scan.match === false ? "text-bad" : ""}`}>{scan.typed_mm ? sizeLine(scan.typed_mm) : "n/a"}</td></tr>
+                </tbody>
+              </table>
+            )}
+            {scan && <p className="mt-2 text-xs text-muted">Limit for “Checked”: each side within {Math.round(scan.tolerance * 100)}% of the scan.</p>}
+            {qa && !scan && (
               <table className="mt-3 w-full text-sm">
                 <tbody className="divide-y divide-line">
                   <tr><td className="py-2 text-muted">Width to length, before fitting</td>
@@ -177,7 +198,7 @@ export default function ReviewStep() {
                 </tbody>
               </table>
             )}
-            {qa && <p className="mt-2 text-xs text-muted">Limits for “Checked”: proportions within {Math.round(qa.tolerance * 100)}%, outline match {Math.round(qa.min_iou * 100)}% or more. {qa.summary}</p>}
+            {qa && !scan && <p className="mt-2 text-xs text-muted">Limits for “Checked”: proportions within {Math.round(qa.tolerance * 100)}%, outline match {Math.round(qa.min_iou * 100)}% or more. {qa.summary}</p>}
           </section>
 
           <Colours p={p} live={live} busy={!!busy} onPublish={() => act("publish-colours", "publish-colours")} />
@@ -196,21 +217,21 @@ export default function ReviewStep() {
             )}
             <div className="grid grid-cols-2 gap-2">
               <Link href={`/seller/${p.id}/edit`} className="grid h-11 place-items-center rounded-xl border border-line text-sm font-semibold hover:border-ink">Edit details or size</Link>
-              <Link href={`/seller/${p.id}/photos`} className="grid h-11 place-items-center rounded-xl border border-line text-sm font-semibold hover:border-ink">Change photos</Link>
+              <Link href={`/seller/${p.id}/photos`} className="grid h-11 place-items-center rounded-xl border border-line text-sm font-semibold hover:border-ink">{scan ? "Scan again" : "Change photos"}</Link>
             </div>
-            <button onClick={() => setConfirm("regenerate")} disabled={!!busy || generating} className="h-11 w-full rounded-xl border border-line text-sm font-semibold hover:border-ink disabled:opacity-50">
+            {!scan && <button onClick={() => setConfirm("regenerate")} disabled={!!busy || generating} className="h-11 w-full rounded-xl border border-line text-sm font-semibold hover:border-ink disabled:opacity-50">
               Model looks wrong? Generate again
-            </button>
+            </button>}
             <button onClick={() => setConfirm("delete")} disabled={!!busy} className="h-9 w-full text-xs font-semibold text-muted hover:text-ink">Delete this listing</button>
           </section>
         </div>
       </div>
 
-      <section className="rounded-2xl bg-surface p-4 ring-1 ring-inset ring-card-line">
+      {!scan && <section className="rounded-2xl bg-surface p-4 ring-1 ring-inset ring-card-line">
         <h2 className="text-[17px] font-bold">Compare with your photos</h2>
         <p className="mt-1 text-sm text-muted">Each photo beside the model seen from the same side. Look for a missing part, a wrong outline or a wrong colour.</p>
         <SidePhotos photos={compare} renders={p.renders} iou={p.iou} />
-      </section>
+      </section>}
 
       <Timeline id={p.id} version={`${p.status}-${m.glb_url}`} />
 
