@@ -17,7 +17,7 @@ from sqlmodel import Session
 from . import config, storage
 from .geometry import acceptance, edit_ops as E, scoring, texture_ops as X
 from .geometry.true_size import raw_to_final
-from .models import Job, Product, Variant
+from .models import Job, Product
 
 
 def job_dir(job: Job) -> str:
@@ -37,9 +37,8 @@ def load_raw(job: Job) -> trimesh.Trimesh:
 
 
 def stated_of(s: Session, p: Product, job: Job):
-    from .jobs import stated_mm
-    v = s.get(Variant, job.variant_id) if job.variant_id else None
-    return stated_mm(p, v)
+    from .jobs import fit_size
+    return fit_size(s, p, job)
 
 
 def frame(s: Session, p: Product, job: Job, mesh: trimesh.Trimesh) -> E.Frame:
@@ -143,7 +142,10 @@ def store(s: Session, p: Product, parent: Job, edit: E.Edit, verdict: acceptance
 def check_and_store(s: Session, p: Product, parent: Job, before: trimesh.Trimesh, edit: E.Edit, edit_info: dict,
                     auto_attempt: int) -> Result:
     cut = cutouts(parent)
-    if not cut:
+    from .scan import scan_of
+    # a 3D scan has no photo cut-outs: its edits get every shape rule (surface removed, loose pieces, floor, nothing
+    # moved outside the tapped area) and skip only the comparison with photos
+    if not cut and not scan_of(parent, s):
         return Result(False, None, None, "The photos this model was made from are missing, so the edit cannot be checked.")
     if edit.note and edit.mesh is not None and len(edit.mesh.faces) == len(before.faces) and \
             np.array_equal(edit.mesh.vertices, before.vertices) and edit.texels is None:
