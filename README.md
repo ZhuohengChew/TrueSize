@@ -27,6 +27,10 @@ The checked-in catalogue includes the ottoman, gaming mice, and a controller. St
 3. Choose **Try it in my room** and start with the **Sample bedroom**. Drag the ottoman around the plan to see where it clears or hits furniture. Drop a smaller product onto furniture to try a stacked layout.
 4. On a compatible phone, choose **View in your room** and place a product through the camera at fixed scale. Use the 3D viewer and room planner on desktop.
 
+| Compare colours at the same scale | Check the ottoman in the sample bedroom |
+| --- | --- |
+| [![TrueSize shows the tan and grey ottoman models side by side.](docs/images/compare-colours.webp)](docs/images/compare-colours.webp) | [![TrueSize places the ottoman beside the bed in a 3.00 by 3.60 metre floor plan.](docs/images/room-planner.webp)](docs/images/room-planner.webp) |
+
 ### Seller · make and repair a listing
 
 1. Go to **Seller Centre → Add a new product**. Enter the item details and its measured size.
