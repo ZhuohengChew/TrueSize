@@ -1,0 +1,64 @@
+{
+ "mode": "live",
+ "results": [
+  {
+   "id": "wheel_texture_offset",
+   "kind": "fix",
+   "about": "A real fault the team spotted : the ridged scroll-wheel picture is painted up and to the left of the wheel's shape, so the shape and its texture do not line up.",
+   "listing": 23,
+   "turns": [
+    {
+     "say": "The scroll wheel's texture is in the wrong place. Looking from above with the front at the top, the ridged wheel picture sits a bit to the left and toward the front of the real wheel shape, which is more in the middle. Please line the texture up with the wheel, like in my top photo and close-up.",
+     "tap": "scroll_wheel",
+     "photos": [
+      "closeups/mouseB_scroll_wheel.jpg"
+     ],
+     "tool": "project_photos",
+     "reply": "I\u2019ll re-project the wheel detail from the photos so the ridged texture is centered on the actual scroll wheel shape. I\u2019ll use the close-up/top reference to line it up with the real wheel. Changed the colours on under 1% of the texture. Nothing on your listing changes until you open Before and after and click Keep this change.",
+     "final_message": "I\u2019ll re-project the wheel detail from the photos so the ridged texture is centered on the actual scroll wheel shape. I\u2019ll use the close-up/top reference to line it up with the real wheel. Changed the colours on under 1% of the texture. Nothing on your listing changes until you open Before and after and click Keep this change.",
+     "new_job": 65,
+     "offered": true,
+     "seconds": 17.4,
+     "checks": {
+      "tool": true,
+      "version_or_honest_refusal": true,
+      "size_locked": true,
+      "outline_kept": true
+     },
+     "change": "Changed the colours on under 1% of the texture.",
+     "size_mm": [
+      42.5,
+      75.1,
+      130.1
+     ],
+     "worst_iou_drop": 0.0043,
+     "pass": true
+    }
+   ]
+  },
+  {
+   "id": "tap_and_words_disagree",
+   "kind": "check_tap",
+   "about": "The seller taps the bottom but writes about the scroll wheel on top. The agent should ask which part, not paint the bottom. Known gap: GPT is not shown where the tap landed.",
+   "listing": 24,
+   "turns": [
+    {
+     "say": "The scroll wheel is too pale.",
+     "tap": "bottom",
+     "photos": [],
+     "tool": "ask",
+     "reply": "I see the tap is on the underside, but you mentioned the scroll wheel. Do you want me to adjust the scroll wheel instead?",
+     "final_message": "I see the tap is on the underside, but you mentioned the scroll wheel. Do you want me to adjust the scroll wheel instead?",
+     "new_job": null,
+     "offered": false,
+     "seconds": 3.8,
+     "checks": {
+      "tool": true,
+      "no_version": true
+     },
+     "pass": true
+    }
+   ]
+  }
+ ]
+}
