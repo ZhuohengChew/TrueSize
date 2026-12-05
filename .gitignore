@@ -1,0 +1,34 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python / Node
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+.next/
+
+# Large generated or third-party data (kept locally only)
+truesize/outputs/
+truesize/captures/
+truesize/tools/colmap/
+truesize/tools/openmvs/
+truesize/tools/openmvs_cuda/
+truesize/tools/hy3d/
+TrueSize_3D_Generation.zip
+tmp/
+
+# App runtime data
+**/api/data/
+
+# OS / editor
+Thumbs.db
+.DS_Store
+.vscode/
+
+# Built Android app, served to phones by the web app
+truesize-app/web/public/truesize-ar.apk

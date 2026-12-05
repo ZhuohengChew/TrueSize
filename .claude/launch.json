@@ -1,0 +1,33 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "truesize-api",
+      "runtimeExecutable": "truesize-app/api/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-m",
+        "uvicorn",
+        "app.main:app",
+        "--app-dir",
+        "truesize-app/api",
+        "--port",
+        "8000",
+        "--reload",
+        "--reload-dir",
+        "truesize-app/api/app"
+      ],
+      "port": 8000
+    },
+    {
+      "name": "truesize-web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "truesize-app/web",
+        "run",
+        "dev"
+      ],
+      "port": 3000
+    }
+  ]
+}
