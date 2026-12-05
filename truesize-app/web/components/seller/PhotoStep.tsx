@@ -1,6 +1,7 @@
 "use client";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useDemoMode, warmDemo } from "@/lib/demo";
 import { send, useApi, type PhotoCheck, type SellerPhoto, type SellerProduct } from "@/lib/api";
 import Link from "next/link";
 import { cm } from "@/lib/format";
@@ -213,6 +214,8 @@ function SizeSlot({ product, onChange }: { product: SellerProduct; onChange: (p:
 export default function PhotoStep() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const [demoOn] = useDemoMode();
+  useEffect(() => { if (demoOn) warmDemo(); }, [demoOn]);
   const { data, error, loading, reload } = useApi<SellerProduct>(`/api/seller/products/${id}`);
   const [fresh, setFresh] = useState<SellerProduct | null>(null);
   const [starting, setStarting] = useState(false);
@@ -225,10 +228,12 @@ export default function PhotoStep() {
 
   const generating = !!p.job?.active;
   const start = async () => {
+    // demo mode: the recorded run takes over from the 3D build, so nothing waits on the GPU
     setStarting(true); setFailure(null);
     try {
       await send("POST", `/api/seller/products/${p.id}/${p.model ? "regenerate" : "generate"}`);
-      router.push(`/seller/${p.id}/generate`);
+      // demo mode: the recorded run is ready at once, so straight on to the review
+      router.push(demoOn ? `/seller/${p.id}/review` : `/seller/${p.id}/generate`);
     } catch (e) { setFailure((e as Error).message); setStarting(false); }
   };
   const sides = p.photos.filter(x => x.required), extra = p.photos.filter(x => !x.required);

@@ -100,6 +100,8 @@ export default function RefineStudio() {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [compare, setCompare] = useState<number | null>(null);
+  // the newest reply types out a few letters at a time, like a chat assistant writing it
+  const [typing, setTyping] = useState<{ id: number; n: number } | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -126,7 +128,14 @@ export default function RefineStudio() {
     return () => clearInterval(t);
   }, [running, url]);
 
-  useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" }); }, [s?.turns.length, busy]);
+  useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" }); }, [s?.turns.length, busy, typing?.n]);
+
+  const typingLen = typing ? s?.turns.find(t => t.id === typing.id)?.text.length ?? 0 : 0;
+  useEffect(() => {
+    if (!typing) return;
+    const t = setTimeout(() => setTyping(typing.n >= typingLen ? null : { id: typing.id, n: typing.n + 3 }), 16);
+    return () => clearTimeout(t);
+  }, [typing, typingLen]);
 
   // the text box grows with the message, up to about eight lines
   useEffect(() => {
@@ -178,6 +187,8 @@ export default function RefineStudio() {
     try {
       const r = await send<Reply>("POST", url, body);
       setState(r); setText("");
+      const reply = [...r.turns].reverse().find(t => t.role === "agent");
+      if (reply && !s?.turns.some(t => t.id === reply.id)) setTyping({ id: reply.id, n: 0 });
       files.forEach(a => URL.revokeObjectURL(a.url)); setFiles([]);
       if (r.ok) { setPick(null); await refreshProduct(); }
     } catch (e) { setFailure((e as Error).message); }
@@ -307,8 +318,8 @@ export default function RefineStudio() {
                     </div>
                   )}
                   <div className={`max-w-[85%] whitespace-pre-line rounded-2xl px-3 py-2 text-sm ${t.role === "seller" ? "bg-brand text-white" : "bg-page"}`}>
-                    {t.text}
-                    {t.role === "agent" && t.job_id && (
+                    {typing?.id === t.id ? <>{t.text.slice(0, typing.n)}<span aria-hidden className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-ink/60 align-middle" /></> : t.text}
+                    {t.role === "agent" && t.job_id && typing?.id !== t.id && (
                       <ChangeStatus jobId={t.job_id} versions={versions} job={running ? s?.job ?? null : null} latest={t.job_id === lastChange}
                         onCompare={() => setCompare(t.job_id)} />
                     )}
@@ -316,7 +327,13 @@ export default function RefineStudio() {
                   {t.role === "seller" && !!t.point && <span className="mt-0.5 text-[11px] text-muted">with a marked spot</span>}
                 </div>
               ))}
-              {busy && <div className="flex"><span className="rounded-2xl bg-page px-3 py-2 text-sm text-muted">Working on it…</span></div>}
+              {busy && (
+                <div className="flex">
+                  <span className="flex items-center gap-1 rounded-2xl bg-page px-3 py-3" aria-label="Working on it">
+                    {[0, 150, 300].map(d => <span key={d} className="h-2 w-2 animate-bounce rounded-full bg-muted/70" style={{ animationDelay: `${d}ms` }} />)}
+                  </span>
+                </div>
+              )}
               {running && !s?.worker_online && (
                 <Notice tone="info">The 3D generator is offline. The change waits until it is back; your listing stays as it is.</Notice>
               )}

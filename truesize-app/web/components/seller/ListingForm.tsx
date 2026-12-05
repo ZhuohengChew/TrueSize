@@ -5,6 +5,9 @@ import { send, useApi, type SellerProduct } from "@/lib/api";
 import ColourPicker from "./ColourPicker";
 import SizeReader, { type SizeMm } from "./SizeReader";
 import { LoadState, Notice, SellerShell } from "./Steps";
+import { useDemoMode } from "@/lib/demo";
+import { startDemoRun } from "@/lib/demo-api";
+import demo from "@/public/demo/pitcher/demo.json";
 
 type Unit = "cm" | "mm" | "m";
 const TO_MM: Record<Unit, number> = { cm: 10, mm: 1, m: 1000 };
@@ -81,6 +84,18 @@ function FormBody({ product, categories, finishes }: { product: SellerProduct | 
     setAsking([]);
   };
 
+  const [demoOn] = useDemoMode();
+  // demo mode: one click fills every field with the recorded pitcher listing; the seller still adds the photos
+  const fillDemo = () => {
+    const d = demo.product;
+    setF(x => ({
+      ...x, title: d.title, category: categories.includes(d.category) ? d.category : x.category, price: String(d.price),
+      stock: String(d.stock), description: d.description, unit: "cm", finish: finishes.includes(d.finish) ? d.finish : x.finish,
+      length: fromMm(d.size_mm.length, "cm"), width: fromMm(d.size_mm.width, "cm"), height: fromMm(d.size_mm.height, "cm"),
+    }));
+    setColourName(d.colour_name); setColourHex(d.colour_hex); setSizeSource("typed"); setAsking([]); setFailure(null);
+  };
+
   const save = async () => {
     setTouched(true);
     if (Object.keys(validate(f)).length) { setFailure("Some fields need fixing. They are marked below."); return; }
@@ -95,6 +110,7 @@ function FormBody({ product, categories, finishes }: { product: SellerProduct | 
       const saved = product
         ? await send<SellerProduct>("PATCH", `/api/seller/products/${product.id}`, body)
         : await send<SellerProduct>("POST", "/api/seller/products", body);
+      if (demoOn && !product) startDemoRun(saved.id);  // demo mode: the recorded run answers for this listing
       // first time through: on to the photos. Later edits: back to where the listing stands.
       router.push(saved.model ? `/seller/${saved.id}/review` : `/seller/${saved.id}/photos`);
     } catch (e) {
@@ -110,6 +126,12 @@ function FormBody({ product, categories, finishes }: { product: SellerProduct | 
   return (
     <form noValidate onSubmit={e => { e.preventDefault(); save(); }} className="space-y-3">
       {failure && <Notice tone="error">{failure}</Notice>}
+      {demoOn && !product && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-ink px-4 py-3 text-white">
+          <p className="text-sm"><b>Demo mode.</b> Fill every field with the pitcher listing in one click.</p>
+          <button type="button" onClick={fillDemo} className="h-10 rounded-xl bg-white px-4 text-sm font-bold text-ink">Fill demo listing</button>
+        </div>
+      )}
       <section className="space-y-4 rounded-2xl bg-surface p-4 ring-1 ring-inset ring-card-line">
         <h2 className="text-[17px] font-bold">Basic information</h2>
         <Field label="Product name" htmlFor="title" error={errors.title}>
