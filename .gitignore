@@ -23,7 +23,12 @@ TrueSize_3D_Generation.zip
 tmp/
 
 # App runtime data
-**/api/data/
+# The demo dataset is shared so teammates can showcase it. Secrets, logs and backups stay local.
+**/api/data/ngrok.yml
+**/api/data/public_url.txt
+**/api/data/*.log
+**/api/data/backup-before-switch/
+**/api/data/upload_*
 
 # OS / editor
 Thumbs.db
