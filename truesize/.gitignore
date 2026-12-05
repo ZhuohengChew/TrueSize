@@ -1,0 +1,9 @@
+.venv/
+outputs/
+captures/
+tools/colmap/
+tools/openmvs/
+tools/openmvs_cuda/
+tools/hy3d/
+__pycache__/
+.pytest_cache/
