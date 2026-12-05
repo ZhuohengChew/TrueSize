@@ -1,0 +1,101 @@
+@import "tailwindcss";
+
+/* Final look "D": warm paper ground, navy ink, one terracotta accent.
+ * Green only means "checked" or "fits". Yellow (tape) only marks measuring tools and the logo, never a status. */
+@theme inline {
+  --color-page: #f2f1ec;       /* page background (paper) */
+  --color-surface: #ffffff;    /* cards, header, sheets, inputs */
+  --color-sunken: #e9e7e0;     /* chips, tags, segmented track, "Doesn't fit" card */
+  --color-line: #dedcd4;       /* input borders, dividers */
+  --color-card-line: #e3e1da;  /* 1 px card outline */
+  --color-rule: #eceae3;       /* lines between table rows */
+  --color-ink: #1f2433;
+  --color-muted: #5a5f6b;      /* 4.5:1 on page and on white */
+  --color-brand: #bf4410;      /* buy, primary buttons, send */
+  --color-brand-dark: #9a3a10; /* text on brand-soft, pressed */
+  --color-brand-soft: #f6e2d6;
+  --color-price: #b33f0e;      /* prices and text links */
+  --color-ok: #3e7b57;         /* filled tick circles */
+  --color-ok-text: #2f6b48;    /* green text: "Fits", "Checked" */
+  --color-ok-soft: #e3efe6;    /* always with ink text */
+  --color-bad: #b3261e;        /* doesn't fit */
+  --color-info: #1f2433;       /* neutral now: "Resized to seller's size" */
+  --color-info-soft: #e9e7e0;
+  --color-tape: #f5c400;       /* ruler, gap tape, logo only */
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --shadow-float: 0 8px 28px rgba(31, 36, 51, 0.14);
+}
+
+html { -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* the phone tab bar floats this far above the bottom edge (the safe-area term only counts if the page is ever
+ * set to viewport-fit=cover); --tabbar-space is the room it takes, for anything that must sit above it */
+:root {
+  --tabbar-bottom: max(14px, env(safe-area-inset-bottom));
+  --tabbar-space: calc(var(--tabbar-bottom) + 62px);
+}
+
+/* frosted glass: only over photos, 3D and the AR camera */
+.frost { background: rgba(255, 255, 255, 0.78); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+
+/* 3D viewer */
+model-viewer {
+  width: 100%; height: 100%;
+  background: #ffffff;
+  --poster-color: transparent;
+  --progress-bar-color: var(--color-brand);
+  --progress-bar-height: 3px;
+}
+.dim-label {
+  background: var(--color-ink); color: #fff; font-size: 12px; font-weight: 700; line-height: 1;
+  padding: 5px 8px; border-radius: 8px; white-space: nowrap; pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.dim-label small { font-weight: 500; opacity: .75; margin-right: 4px; }
+.dim-dot { width: 1px; height: 1px; pointer-events: none; }
+/* refine chat: the spot the seller marked; --mark is about the region's size on screen */
+.pick-mark {
+  display: block; width: var(--mark, 24px); height: var(--mark, 24px); border-radius: 9999px; pointer-events: none;
+  border: 2px solid #ee4d2d; background: rgb(238 77 45 / 0.18); box-shadow: 0 0 0 2px rgb(255 255 255 / 0.85);
+}
+.dim-lines line { stroke: var(--color-ink); stroke-width: 1.5; stroke-dasharray: 4 3; }
+/* the ruler: a yellow tape with ink ticks along the width; yellow is kept for measuring tools */
+.dim-lines line.tape { stroke: var(--color-tape); stroke-width: 9; stroke-dasharray: none; }
+.dim-lines line.ticks { stroke: var(--color-ink); stroke-width: 5; stroke-dasharray: 1.2 6; }
+.dim-label.dim-tape { font-size: 13px; box-shadow: inset 0 -3px 0 var(--color-tape); }
+.dim-label .dim-ok { color: var(--color-ok-soft); }  /* green means checked; the pale tint reads on the ink label */
+
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.sheet-panel { animation: sheet-up .22s ease-out; }
+.sheet-backdrop { animation: fade-in .18s ease-out; }
+@keyframes sway { 0%, 100% { transform: translateX(-9px) rotate(-7deg); } 50% { transform: translateX(9px) rotate(7deg); } }
+.sway { animation: sway 1.8s ease-in-out infinite; transform-origin: 50% 90%; }
+/* the "Checked" stamp: lands once, a little heavy, like a rubber stamp */
+@keyframes stamp {
+  0% { transform: scale(1.9) rotate(-10deg); opacity: 0; }
+  55% { transform: scale(0.9) rotate(2deg); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+.stamp { display: inline-flex; animation: stamp .42s cubic-bezier(.2, .8, .2, 1) .25s both; }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.skeleton {
+  background: linear-gradient(90deg, #e9e7e0 25%, #f2f1ec 37%, #e9e7e0 63%);
+  background-size: 400% 100%; animation: shimmer 1.4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-panel, .sheet-backdrop, .sway, .skeleton, .stamp { animation: none; }
+}
