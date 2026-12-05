@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useDemoMode, warmDemo } from "@/lib/demo";
 import { send, useApi, type SellerPhoto, type SellerProduct } from "@/lib/api";
 import { isSide, SIDES, VIEW_NAME, type View } from "@/lib/sides";
 import { BackIcon, CameraIcon, CheckIcon, PlusIcon, TrashIcon, TurnIcon } from "../icons";
@@ -103,6 +104,8 @@ function Row({ product, photo, onChange, queue }: {
 export default function UploadStep() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const [demoOn] = useDemoMode();
+  useEffect(() => { if (demoOn) warmDemo(); }, [demoOn]);
   const { data, error, loading, reload } = useApi<SellerProduct>(`/api/seller/products/${id}`);
   const [fresh, setFresh] = useState<SellerProduct | null>(null);
   const [ready, setReady] = useState(false); // past "Have these 4?"
@@ -124,10 +127,12 @@ export default function UploadStep() {
   const extra = p.photos.filter(x => !isSide(x.view));
   const good = sides.filter(x => x.url && (!x.check || x.check.accept)).length;
   const start = async () => {
+    // demo mode: the recorded run takes over from the 3D build, so nothing waits on the GPU
     setStarting(true); setFailure(null);
     try {
       await send("POST", `/api/seller/products/${p.id}/${p.model ? "regenerate" : "generate"}`);
-      router.push(`/seller/${p.id}/generate`);
+      // demo mode: the recorded run is ready at once, so straight on to the review
+      router.push(demoOn ? `/seller/${p.id}/review` : `/seller/${p.id}/generate`);
     } catch (e) { setFailure((e as Error).message); setStarting(false); }
   };
 

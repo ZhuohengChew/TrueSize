@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { demoAnswer } from "./demo-api";
 
 export type Badge = "verified" | "corrected" | "stated";
 
@@ -114,6 +115,8 @@ export type SiteStatus = {
 export type ApiError = Error & { status?: number };
 
 export async function getJson<T>(url: string): Promise<T> {
+  const demo = await demoAnswer("GET", url);  // demo mode only: the recorded run answers (lib/demo-api.ts)
+  if (demo !== null) return demo as T;
   const r = await fetch(url, { cache: "no-store" });
   if (!r.ok) {
     let msg = r.status === 404 ? "Not found" : `The server answered ${r.status}`;
@@ -149,6 +152,8 @@ export function useApi<T>(url: string | null) {
 
 /** POST, PATCH or DELETE. Pass a plain object for JSON or a FormData for uploads. */
 export async function send<T>(method: "POST" | "PATCH" | "DELETE", url: string, body?: object | FormData): Promise<T> {
+  const demo = await demoAnswer(method, url, body);
+  if (demo !== null) return demo as T;
   const form = typeof FormData !== "undefined" && body instanceof FormData;
   let r: Response;
   try {

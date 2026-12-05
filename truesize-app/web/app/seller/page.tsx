@@ -4,6 +4,7 @@ import { useApi, type Badge, type SiteStatus } from "@/lib/api";
 import { rm, sizeLine } from "@/lib/format";
 import { CubeIcon } from "@/components/icons";
 import { BadgeTag } from "@/components/TrustBadge";
+import { DEMO_PRODUCT_ID, useDemoMode } from "@/lib/demo";
 
 type Row = {
   id: number; title: string; category: string; price: number; stock: number; status: string;
@@ -29,6 +30,9 @@ const NEXT: Record<string, { label: string; href: (id: number) => string }> = {
 export default function SellerHome() {
   const { data, error, loading, reload } = useApi<{ items: Row[] }>("/api/seller/products");
   const status = useApi<SiteStatus>("/api/status");
+  const [demo, setDemo] = useDemoMode();
+  // demo mode: the recorded pitcher is what the seller is about to add, so its finished listing is hidden
+  const items = data?.items.filter(p => !(demo && p.id === DEMO_PRODUCT_ID));
   return (
     <div className="mx-auto max-w-5xl space-y-4 px-3 py-4 sm:px-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -36,10 +40,22 @@ export default function SellerHome() {
           <h1 className="text-[22px] font-extrabold tracking-tight">My products</h1>
           <p className="text-sm text-muted">Listings with a 3D model that buyers can place in their room.</p>
         </div>
-        <Link href="/seller/new" className="grid h-12 place-items-center rounded-xl bg-brand px-5 text-sm font-bold text-white hover:bg-brand-dark">
-          + Add a new product
-        </Link>
+        <div className="flex items-center gap-2">
+          <button onClick={() => setDemo(!demo)} aria-pressed={demo}
+            className={`h-12 rounded-xl px-4 text-sm font-bold ${demo ? "bg-ink text-white" : "border border-line bg-surface text-ink hover:bg-page"}`}>
+            {demo ? "Demo on" : "Demo"}
+          </button>
+          <Link href="/seller/new" className="grid h-12 place-items-center rounded-xl bg-brand px-5 text-sm font-bold text-white hover:bg-brand-dark">
+            + Add a new product
+          </Link>
+        </div>
       </div>
+
+      {demo && (
+        <p className="rounded-2xl bg-ink px-4 py-3 text-sm text-white">
+          <b>Demo mode.</b> In &ldquo;Add a new product&rdquo;, one click fills the pitcher listing. Add the photos, then &ldquo;Build 3D model&rdquo; plays the recorded real run with no waiting. Tap Demo on to turn it off.
+        </p>
+      )}
 
       {status.data && (
         <div className="flex flex-wrap gap-x-6 gap-y-1 rounded-2xl bg-surface px-4 py-3 text-sm ring-1 ring-inset ring-card-line">
@@ -59,15 +75,15 @@ export default function SellerHome() {
           <button onClick={reload} className="mt-4 h-12 rounded-xl bg-brand px-5 text-sm font-bold text-white">Try again</button>
         </div>
       )}
-      {data && data.items.length === 0 && (
+      {items && items.length === 0 && (
         <div className="rounded-2xl bg-surface p-10 text-center ring-1 ring-inset ring-card-line">
           <p className="font-semibold">No products yet</p>
           <p className="mt-1 text-sm text-muted">Add your first product: details, four photos, and the 3D model is built for you.</p>
         </div>
       )}
-      {data && data.items.length > 0 && (
+      {items && items.length > 0 && (
         <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-inset ring-card-line">
-          {data.items.map(p => {
+          {items.map(p => {
             const st = STATUS[p.status] ?? STATUS.draft;
             return (
               <li key={p.id} className="flex items-center gap-3 p-3">

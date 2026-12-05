@@ -1,0 +1,122 @@
+{
+  "product": {
+    "id": 33,
+    "title": "Hand-Painted Face Pitcher, Picasso Tribute, Vallauris Pottery, 29 cm",
+    "category": "Home Decor",
+    "price": 349.0,
+    "description": "One-of-a-kind French pottery pitcher, hand painted as a tribute to Picasso by Patrick Bocca Rossa in Vallauris. A cream-yellow face on one side, a blue sun face on the other, with free black brush strokes all around and a glossy orange glaze inside. Signed and dated, with the Vallauris mark. Use it as a vase or a statement piece on a shelf or coffee table. Size: 29 cm high x 20 cm wide including the handle (11 1/4\" x 8\").",
+    "finish": "glossy",
+    "colour_name": "Cream yellow with blue and black",
+    "colour_hex": "#E8D27A",
+    "stock": 1,
+    "size_mm": {
+      "length": 203.0,
+      "width": 160.0,
+      "height": 286.0
+    }
+  },
+  "photos": {
+    "front": "photo_front.jpg",
+    "left": "photo_left.jpg",
+    "back": "photo_back.jpg",
+    "right": "photo_right.jpg",
+    "detail": "detail.jpg"
+  },
+  "versions": {
+    "generated": {
+      "job_id": 90,
+      "turns": 0,
+      "glb": "generated.glb",
+      "renders": {
+        "front": "generated_render_front.jpg",
+        "left": "generated_render_left.jpg",
+        "back": "generated_render_back.jpg",
+        "right": "generated_render_right.jpg"
+      },
+      "badge": "corrected",
+      "outline_match": 0.7087,
+      "iou": {
+        "front": 0.741,
+        "left": 0.7028,
+        "back": 0.6653,
+        "right": 0.7259
+      },
+      "size_within_10pct": true,
+      "wl_error": 0.017817672363289017,
+      "hl_error": -0.06209059503308978,
+      "final_mm": [
+        203,
+        160,
+        286
+      ],
+      "size_mb": 4.9
+    },
+    "turned": {
+      "job_id": 90,
+      "turns": 1,
+      "glb": "turned.glb",
+      "renders": {
+        "front": "turned_render_front.jpg",
+        "left": "turned_render_left.jpg",
+        "back": "turned_render_back.jpg",
+        "right": "turned_render_right.jpg"
+      },
+      "badge": "verified",
+      "outline_match": 0.9181,
+      "iou": {
+        "front": 0.9271,
+        "left": 0.9338,
+        "back": 0.8741,
+        "right": 0.9372
+      },
+      "size_within_10pct": true,
+      "wl_error": 0.017817672363289017,
+      "hl_error": -0.06209059503308978,
+      "final_mm": [
+        203,
+        160,
+        286
+      ],
+      "size_mb": 4.9
+    },
+    "fixed": {
+      "job_id": 93,
+      "turns": 1,
+      "glb": "fixed.glb",
+      "renders": {
+        "front": "fixed_render_front.jpg",
+        "left": "fixed_render_left.jpg",
+        "back": "fixed_render_back.jpg",
+        "right": "fixed_render_right.jpg"
+      },
+      "badge": "verified",
+      "outline_match": 0.9184,
+      "iou": {
+        "front": 0.9256,
+        "left": 0.9266,
+        "back": 0.8793,
+        "right": 0.9421
+      },
+      "size_within_10pct": true,
+      "wl_error": 0.005647128184054884,
+      "hl_error": -0.055828203868648285,
+      "final_mm": [
+        203,
+        160,
+        286
+      ],
+      "size_mb": 4.8
+    }
+  },
+  "chat": [
+    {
+      "role": "seller",
+      "text": "The painting on the 3D model doesn't look like my real pitcher. See my screenshot: the face is almost gone, I can't see the eyes, nose or mouth, only a few random black strokes. The colours are washed out too, it looks pale mint green, but the real glaze is warm cream yellow with bold black lines, like in my front photo. The shape and size are fine, please only fix the painting.",
+      "image": "detail.jpg"
+    },
+    {
+      "role": "agent",
+      "text": "You're right. Next to your front photo, the model has lost the face: the eyes, eyebrows, nose and mouth are missing, and the cream-yellow glaze came out pale green. The shape and the size (28.6 × 20.3 × 16.0 cm) match, so I won't touch them. I'll paint the whole surface again from your 4 photos, so the face, the black brush strokes and the warm yellow come from the real pitcher.\n\nReady (Surface painted again). Nothing on your listing changes until you open Before and after and click Keep this change."
+    }
+  ]
+}
