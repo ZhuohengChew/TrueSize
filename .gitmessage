@@ -1,0 +1,12 @@
+
+
+# type(scope): summary          72 characters or fewer, imperative, lowercase start
+#
+# type:  feat fix docs refactor test chore perf ci build revert
+# scope: web api agents geometry worker eval pipeline docs repo
+#
+# Example:  feat(web): add AR button with fixed scale
+#
+# Body (optional, after a blank line): what changed and why.
+# On main, only the PR title and description survive the squash merge.
+# Full rules: docs/06-git-workflow.md
