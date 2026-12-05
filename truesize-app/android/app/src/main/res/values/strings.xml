@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">TrueSize AR</string>
+    <string name="prototype">Prototype</string>
+    <string name="close">Close</string>
+    <string name="loading_model">Loading the 3D model…</string>
+    <string name="hint_scan_title">Move your phone slowly</string>
+    <string name="hint_scan_text">Point at the floor or table and sweep side to side, so the phone can measure the surface.</string>
+    <string name="hint_plain_text">Plain floors are hard to measure. Aim first where the floor meets a wall, a rug or furniture legs, then sweep slowly toward the spot you want.</string>
+    <string name="hint_aim_title">Tap to place</string>
+    <string name="hint_aim_text">It follows the centre of the screen at 100% size. Tap when it is where you want it.</string>
+    <string name="hint_no_surface_title">Point at a flat surface</string>
+    <string name="hint_no_surface_text">Aim the centre of the screen at the floor or table.</string>
+    <string name="hint_placed">Drag to move · twist with two fingers to turn</string>
+    <string name="move">Move</string>
+    <string name="done">Done</string>
+    <string name="no_model_title">Open this from a product page</string>
+    <string name="no_model_text">In the shop, tap “View in your room” on a product with a real size.</string>
+    <string name="load_failed_title">The 3D model could not be loaded</string>
+    <string name="load_failed_text">Check your connection, then go back and try again.</string>
+    <string name="ar_failed_title">AR could not start</string>
+</resources>
