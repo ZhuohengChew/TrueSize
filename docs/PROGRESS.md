@@ -51,6 +51,7 @@ One row per open task. Remove the row when the work is merged.
 
 | Who | Agent | Task |
 |---|---|---|
+| | | Point CONTRIBUTING at TrueSize; record AnyView → TrueSize move (5 Dec) |
 
 ## Next
 

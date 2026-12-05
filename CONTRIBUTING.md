@@ -5,8 +5,8 @@ How we work, for people and agents. The hard rules are in [`AGENTS.md`](AGENTS.m
 ## One-time setup
 
 ```bash
-git clone https://github.com/goh1217/AnyView.git
-cd AnyView
+git clone https://github.com/ZhuohengChew/TrueSize.git
+cd TrueSize
 git config commit.template .gitmessage   # shows the commit format when you commit
 gh auth login                            # lets you open and merge PRs from the terminal
 ```
