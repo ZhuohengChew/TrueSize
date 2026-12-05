@@ -147,7 +147,7 @@ All calls go out from Colab to the public address and carry `Authorization: Bear
 
 | Call | Purpose |
 |---|---|
-| `POST /api/worker/claim` | Returns the oldest queued job (id, seed, settings, photo URLs, `kind`) or `204` if none. `retexture` and `codex_edit` also carry `source_url`, the kept version: `retexture` skips the shape step and paints it again; `codex_edit` adds `spec`, `seller_words`, `history` and `timeout_s`. `rerun_prepared` adds `prepare` (`view`, `box` as fractions), sharpened before the shape step |
+| `POST /api/worker/claim` | Returns the oldest queued job (id, seed, settings, photo URLs, `kind`) or `204` if none. `retexture` and `codex_edit` also carry `source_url`, the kept version: `retexture` skips the shape step and paints it again; `codex_edit` adds `spec`, `seller_words`, `history`, `library` (up to 8 Codex scripts that worked on other products, each with its product, seller's words, spec and score, so the same kind of fix can start from one) and `timeout_s`. `rerun_prepared` adds `prepare` (`view`, `box` as fractions), sharpened before the shape step |
 | `POST /api/worker/jobs/{id}/progress` | State and percent; also the heartbeat, sent every 30 s |
 | `POST /api/worker/jobs/{id}/result` | Multipart: `raw.glb`, renders and cut-outs (4 to 6 of each), `metrics.json`; a Codex edit also sends `script` and `log` |
 | `POST /api/worker/jobs/{id}/fail` | Error text |
