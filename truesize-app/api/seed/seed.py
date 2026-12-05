@@ -54,6 +54,8 @@ def seed_one(s: Session, spec: dict) -> Product:
             thumb = storage.make_thumb(rel, f"{d}/photos/{view}_thumb.jpg")
             s.add(Photo(product_id=p.id, view=view, path=rel, thumb_path=thumb))
     front = src / "cutouts" / "front.png"
+    if not front.exists():  # a listing with no photos can give a cut-out cover of the model instead
+        front = src / "cover.png"
     if front.exists():
         p.cover_path = storage.make_cover(front, f"{d}/cover.jpg")
     s.add(p); s.commit(); s.refresh(p)
