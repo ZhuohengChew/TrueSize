@@ -1,6 +1,7 @@
 """The demo listings in api/seed/ load on a fresh machine, colours included, and reseeding replaces them."""
 import json
 
+import pytest
 from sqlmodel import Session, select
 
 from app import config
@@ -47,3 +48,37 @@ def test_a_listing_without_photos_takes_its_cover_from_cover_png(client):
     shown = client.get(f"/api/products/{p.id}").json()
     assert shown["cover_url"] and shown["model"]
     assert shown["stated_mm"] == [153.0, 102.0, 61.0]
+
+
+def test_desk_lamp_serves_the_original_emissive_glb_at_measured_size(client):
+    with Session(engine()) as s:
+        lamp = seed.seed_one(s, spec("desk_lamp"))
+    shown = client.get(f"/api/products/{lamp.id}").json()
+    model = shown["model"]
+    assert shown["badge"] == "stated" and shown["qa"]["mean_iou"] is None
+    assert [model[f"{axis}_mm"] for axis in ("length", "width", "height")] == [596.6, 216.1, 553.7]
+    assert client.get(shown["cover_url"]).status_code == 200
+    served = client.get(model["glb_url"])
+    assert served.status_code == 200
+    assert served.content == (config.SEED_DIR / "desk_lamp" / "raw.glb").read_bytes()
+    ios = client.get(model["usdz_url"])
+    assert ios.status_code == 200 and ios.headers["content-type"] == "model/vnd.usdz+zip"
+    assert ios.content == (config.SEED_DIR / "desk_lamp" / "model.usdz").read_bytes()
+
+
+def test_startup_keeps_the_existing_lamp_and_invalid_reseed_leaves_it_usable(client):
+    lamp_spec = spec("desk_lamp")
+    with Session(engine()) as s:
+        lamp = seed.seed_one(s, lamp_spec, if_missing=True)
+        lamp.price = 75
+        s.add(lamp)
+        s.commit()
+        product_url = f"/api/products/{lamp.id}"
+        before = client.get(product_url).json()
+        seed.seed_one(s, lamp_spec, if_missing=True)
+        with pytest.raises(ValueError, match="do not match"):
+            seed.seed_one(s, {**lamp_spec, "stated_mm": [100, 100, 100]})
+    after = client.get(product_url).json()
+    assert after["price"] == 75
+    assert after["model"] == before["model"]
+    assert client.get(after["model"]["usdz_url"]).status_code == 200

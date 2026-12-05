@@ -53,12 +53,18 @@ Android: Chrome asks once for permission to map the surroundings; choose Allow. 
 
 ## Demo listings
 
-`api/seed/seed.json` lists them. Each has `raw.glb` (straight from Hunyuan3D), the seller's photos and cut-outs. Seeding runs the same true-size step as a real job. To change a size, edit `stated_mm` and run:
+`api/seed/seed.json` lists the demo products. Models from Hunyuan3D go through the same true-size step as a real job. Run the seeder after changing their `stated_mm`:
 
 ```
 cd api
 .venv\Scripts\python -m seed.seed
 ```
+
+`start.bat` adds **Coral architect desk lamp** to the shop on first launch after updating. On other platforms, run `python -m seed.seed --only desk_lamp --if-missing` from `api/` with the virtual environment active.
+
+On iPhone, open the listing in Safari and choose **View in your room → Open camera**. In Quick Look, select **AR** and point at a table. The lamp starts off. Open the configuration control and choose **Light → On** to see the bulb and tabletop glow. Choose **Off** to switch both off.
+
+On Android, the TrueSize AR app shows a light button after placement. To offer the updated app for download, run `gradlew.bat assembleRelease` from `android/` and copy `app/build/outputs/apk/release/app-release.apk` to `web/public/truesize-ar.apk` in the web project.
 
 ## Tests
 
