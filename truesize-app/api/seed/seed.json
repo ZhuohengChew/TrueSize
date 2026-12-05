@@ -1,0 +1,82 @@
+{
+  "_note": "Demo listings for the shop and pitch. Titles, prices and descriptions are demo text. stated_mm is [length, width, height] measured with a ruler; null means not measured yet.",
+  "products": [
+    {
+      "key": "mouseB",
+      "title": "Razer Basilisk V3 X HyperSpeed Wireless Gaming Mouse",
+      "category": "Computer Accessories",
+      "price": 229.0,
+      "sold": 128,
+      "stock": 24,
+      "finish": "matte",
+      "stated_mm": [
+        130.1,
+        75.1,
+        42.5
+      ],
+      "description": "Ergonomic right-handed wireless gaming mouse with a thumb rest and textured side grip.\n\n- Wireless: 2.4 GHz and Bluetooth\n- 9 programmable buttons\n- Runs on one AA battery\n- Size: 130.1 x 75.1 x 42.5 mm\n\nUse \"View in your room\" to place it on your desk at its real size before you buy."
+    },
+    {
+      "key": "mouseA",
+      "title": "Lightweight Wireless Mouse with Anti-Slip Grip Tape (Black)",
+      "category": "Computer Accessories",
+      "price": 89.0,
+      "sold": 57,
+      "stock": 40,
+      "finish": "matte",
+      "stated_mm": [
+        125.0,
+        63.5,
+        40.0
+      ],
+      "description": "Symmetrical lightweight wireless mouse, fitted with diamond-pattern anti-slip grip tape on the buttons and sides.\n\n- Shape: symmetrical, suits claw and fingertip grip\n- Grip tape pre-applied\n- Size: 125 x 63.5 x 40 mm\n\nUse \"View in your room\" to place it on your desk at its real size before you buy."
+    },
+    {
+      "key": "recliner",
+      "title": "Alpine upholstered high-leg recliner, steel blue",
+      "category": "Furniture",
+      "price": 1899.0,
+      "sold": 12,
+      "stock": 2,
+      "finish": "fabric",
+      "stated_mm": [
+        990.6,
+        787.4,
+        1066.8
+      ],
+      "description": "Upholstered push-back recliner chair in steel blue fabric, padded arms, dark wood tapered legs.",
+      "credit": "Amazon Berkeley Objects (ABO) dataset, CC BY-NC 4.0. Used for this prototype's demo only."
+    },
+    {
+      "key": "ottoman",
+      "title": "Modern rectangle fabric ottoman, 81 cm wide",
+      "old_titles": ["Stone & Beam Andover Modern Rectangle Ottoman, 32\"W"],
+      "category": "Furniture",
+      "price": 899.0,
+      "sold": 0,
+      "stock": 5,
+      "finish": "fabric",
+      "stated_mm": [
+        812.8,
+        635.0,
+        533.4
+      ],
+      "description": "• Wooden legs, clean lines, and box-edge cushions bring stylish sophistication to modern or transitional rooms. With a sturdy frame and springy cushioning, this ottoman is ready to withstand years as a footrest or extra seating for guests.\n• 32\"W x 25\"D x 21\"H; Seat Height: 21\"H ; Seat Depth: 25\"D; Seat Back Height: 21\"H; Leg Height: 4.25\"H\n• Stain-resistant polyester fabric on hardwood pine frame\n• The streamlined shape is a hallmark of modern design\n• Carefully crafted to ensure durability and years of use",
+      "colour_name": "Tan",
+      "colour_hex": "#c6b8a6",
+      "credit": "Amazon Berkeley Objects (ABO) dataset, CC BY-NC 4.0. Used for this prototype's demo only.",
+      "colours": [
+        {
+          "key": "grey",
+          "name": "Grey",
+          "hex": "#757266"
+        },
+        {
+          "key": "light_blue",
+          "name": "Light Blue",
+          "hex": "#a8b3ad"
+        }
+      ]
+    }
+  ]
+}

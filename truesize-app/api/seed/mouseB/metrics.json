@@ -1,0 +1,40 @@
+{
+ "iou": {
+  "front": 0.9045,
+  "left": 0.9468,
+  "back": 0.9064,
+  "right": 0.9166
+ },
+ "iou_before_size_fit": {
+  "front": 0.9033,
+  "left": 0.9068,
+  "back": 0.9008,
+  "right": 0.914
+ },
+ "iou_mirrored": {
+  "front": 0.7792,
+  "left": 0.7818,
+  "back": 0.7876,
+  "right": 0.9114
+ },
+ "pose": {
+  "front": {
+   "elevation_deg": 40,
+   "azimuth_offset_deg": 0
+  },
+  "left": {
+   "elevation_deg": 25,
+   "azimuth_offset_deg": 0
+  },
+  "back": {
+   "elevation_deg": 30,
+   "azimuth_offset_deg": -5
+  },
+  "right": {
+   "elevation_deg": 30,
+   "azimuth_offset_deg": 10
+  }
+ },
+ "scored_at_stated_size": true,
+ "render_size": 512
+}
