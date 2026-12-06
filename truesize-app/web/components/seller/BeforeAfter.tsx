@@ -54,7 +54,6 @@ export default function BeforeAfter({ productId, jobId, busy, onUse, onClose }: 
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
           <div className="min-w-0">
             <h2 className="text-base font-bold">Before and after</h2>
-            {data?.seller_words && <p className="truncate text-sm text-muted">You asked: “{data.seller_words}”</p>}
           </div>
           <button onClick={onClose} className="h-9 rounded-lg border border-line px-3 text-sm font-semibold">Close</button>
         </div>

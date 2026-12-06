@@ -103,7 +103,7 @@ export default function Header() {
                 <StoreIcon size={20} /><span className="max-lg:sr-only">Sell</span>
               </Link>
               <span aria-hidden="true" className="mx-1.5 hidden h-6 w-px bg-line lg:block" />
-              <Link href="/me#saved" aria-label="Saved" className="grid h-11 w-11 place-items-center rounded-xl text-ink hover:bg-page">
+              <Link href="/saved" aria-label="Saved" className="grid h-11 w-11 place-items-center rounded-xl text-ink hover:bg-page">
                 <HeartIcon size={23} />
               </Link>
               <Link href="/cart" aria-label={`Cart, ${count} item${count === 1 ? "" : "s"}`}
