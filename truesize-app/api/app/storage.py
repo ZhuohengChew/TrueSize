@@ -18,6 +18,16 @@ def url(rel: str | None) -> str | None:
     return f"/files/{rel}" if rel else None
 
 
+def view_url(rel: str | None) -> str | None:
+    """The URL a 3D viewer loads: the lighter <name>.web.glb copy beside a big GLB when there is one
+    (tools/shrink_models.py), else the file itself. Measuring, repairs and the worker keep using url()."""
+    if rel and rel.endswith(".glb") and not rel.endswith(".web.glb"):
+        web = rel[: -len(".glb")] + ".web.glb"
+        if abs_path(web).exists():
+            return url(web)
+    return url(rel)
+
+
 def product_dir(product_id: int) -> str:
     return f"products/{product_id}"
 

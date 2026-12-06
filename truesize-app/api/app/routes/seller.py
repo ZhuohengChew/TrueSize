@@ -96,7 +96,7 @@ def colours_json(s: Session, p: Product) -> list[dict]:
         from_photos = variants.front_hex(s, p, v.id)
         out.append({"id": v.id, "name": v.name, "colour_hex": v.colour_hex, "status": v.status,
                     "badge": size_check.badge(s, p, v.badge),
-                    "simulated": is_sample(source_job(s, m)), "glb_url": storage.url(m.glb_path) if m else None,
+                    "simulated": is_sample(source_job(s, m)), "glb_url": storage.view_url(m.glb_path) if m else None,
                     "reason": qa.reason if qa else None,
                     "photos": [{"view": w, "required": True,
                                 "url": storage.url(photos[w].path) if w in photos else None,
@@ -177,7 +177,7 @@ def detail(s: Session, p: Product):
         "job": job_json(s, job),
         "agent_mode": "live" if agent_base.live() else "mock",
         "worker_online": jobs.worker_online(s),
-        "model": None if not m else {"glb_url": storage.url(m.glb_path), "usdz_url": storage.url(m.usdz_path),
+        "model": None if not m else {"glb_url": storage.view_url(m.glb_path), "usdz_url": storage.url(m.usdz_path),
                                      "length_mm": m.length_mm, "width_mm": m.width_mm, "height_mm": m.height_mm},
         "renders": renders,
         "iou": metrics.get("iou") or {},

@@ -348,7 +348,8 @@ def preview(s: Session, p: Product, job: Job, mesh: trimesh.Trimesh | None = Non
     from .jobs import photo_colour
     rel = f"{job_dir(job)}/preview{tag}_{_signature(s, p, job)}.glb"
     out = storage.abs_path(rel)
-    if not out.exists():
+    # a big preview may live in data/originals with only its lighter .web.glb copy here (tools/shrink_models.py)
+    if not out.exists() and not storage.abs_path(rel[: -len(".glb")] + ".web.glb").exists():
         src = storage.abs_path(job.raw_path)
         if mesh is not None:
             src = storage.abs_path(f"{job_dir(job)}/painted{tag}.glb")
@@ -367,8 +368,8 @@ def compare(s: Session, p: Product, job: Job) -> dict:
     before, after = load_raw(parent), load_raw(job)
     ch = change_between(before, after, raw_to_final(before, stated_of(s, p, parent), p.rotate_steps))
     out = {"change": ch.dict(),
-           "before": {"job_id": parent.id, "glb_url": storage.url(preview(s, p, parent)), "highlight_url": None},
-           "after": {"job_id": job.id, "glb_url": storage.url(preview(s, p, job)), "highlight_url": None}}
+           "before": {"job_id": parent.id, "glb_url": storage.view_url(preview(s, p, parent)), "highlight_url": None},
+           "after": {"job_id": job.id, "glb_url": storage.view_url(preview(s, p, job)), "highlight_url": None}}
     if not ch.whole:
         a = _painted(after, ch.after_vertices, ch.after_texels)
         b = _painted(before, ch.before_vertices, None) if ch.before_vertices.any() else None

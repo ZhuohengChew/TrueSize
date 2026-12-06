@@ -61,7 +61,7 @@ def _model_json(a: ModelAsset | None):
     if not a:
         return None
     return {
-        "glb_url": storage.url(a.glb_path),
+        "glb_url": storage.view_url(a.glb_path),
         "usdz_url": storage.url(a.usdz_path),
         "length_mm": a.length_mm, "width_mm": a.width_mm, "height_mm": a.height_mm,
     }
