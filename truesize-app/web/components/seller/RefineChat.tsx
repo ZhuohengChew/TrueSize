@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { SHOWCASE } from "@/lib/showcase-mode";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import { getJson, send, useApi, type JobInfo, type SellerProduct } from "@/lib/api";
@@ -151,6 +152,7 @@ export default function RefineStudio() {
   useEffect(() => () => filesRef.current.forEach(a => URL.revokeObjectURL(a.url)), []);
 
   const add = (incoming: File[]) => {
+    if (SHOWCASE) return;
     if (!incoming.length) return;
     setFailure(null);
     setFiles(cur => {
@@ -283,14 +285,14 @@ export default function RefineStudio() {
           <div className="space-y-3">
           {/* the chat */}
           <section
-            onDragEnter={e => { if (imagesIn(e.dataTransfer?.items).length || e.dataTransfer?.types.includes("Files")) { e.preventDefault(); setDragging(true); } }}
+            onDragEnter={e => { if (!SHOWCASE && (imagesIn(e.dataTransfer?.items).length || e.dataTransfer?.types.includes("Files"))) { e.preventDefault(); setDragging(true); } }}
             onDragOver={e => { if (dragging) e.preventDefault(); }}
             onDragLeave={e => { if (e.currentTarget === e.target) setDragging(false); }}
-            onDrop={onDrop}
+            onDrop={SHOWCASE ? undefined : onDrop}
             className="relative flex min-h-[70vh] flex-col rounded-sm bg-white shadow-sm lg:h-[calc(100vh-8rem)]">
             <div className="flex items-center justify-between border-b border-line px-4 py-3">
               <h2 className="text-sm font-bold">Chat</h2>
-              {s && <span className="rounded-full bg-page px-2 py-0.5 text-[11px] text-muted">{s.agent_mode === "live" ? "GPT" : "Mock agent: no key needed"}</span>}
+              {s && <span className="rounded-full bg-page px-2 py-0.5 text-[11px] text-muted">{SHOWCASE ? "Recorded demo" : s.agent_mode === "live" ? "GPT" : "Mock agent: no key needed"}</span>}
             </div>
 
             <div ref={list} className="flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite">
@@ -358,18 +360,19 @@ export default function RefineStudio() {
                 )}
                 <textarea ref={box} value={text} rows={2} maxLength={600}
                   onChange={e => setText(e.target.value)}
-                  onPaste={onPaste}
+                  onPaste={SHOWCASE ? undefined : onPaste}
                   onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(text); } }}
                   disabled={running}
-                  placeholder={running ? "Wait for the current change to finish" : pick ? "What should change at the marked spot?" : "Describe what looks wrong. Paste or drop photos here."}
+                  placeholder={running ? "Wait for the current change to finish" : pick ? "What should change at the marked spot?" : SHOWCASE ? "Describe what looks wrong with the pitcher." : "Describe what looks wrong. Paste or drop photos here."}
                   className="block w-full resize-none bg-transparent px-3 py-3 text-sm outline-none disabled:opacity-60" />
                 <div className="flex items-center justify-between gap-2 px-2 pb-2">
                   <div className="flex items-center gap-1">
-                    <button type="button" onClick={() => picker.current?.click()} disabled={files.length >= MAX_PHOTOS || running}
+                    {!SHOWCASE && <><button type="button" onClick={() => picker.current?.click()} disabled={files.length >= MAX_PHOTOS || running}
                       className="h-9 rounded-lg px-3 text-sm font-semibold text-muted hover:bg-page hover:text-ink disabled:opacity-40">+ Photo</button>
                     <input ref={picker} type="file" accept="image/*" multiple hidden
                       onChange={e => { add(imagesIn(e.target.files)); e.target.value = ""; }} />
-                    <span className="hidden text-[11px] text-muted sm:inline">Enter to send · Shift+Enter for a new line · Ctrl+V pastes a photo</span>
+                    </>}
+                    <span className="hidden text-[11px] text-muted sm:inline">Enter to send · Shift+Enter for a new line {!SHOWCASE && " · Ctrl+V pastes a photo"}</span>
                   </div>
                   <button onClick={() => submit(text)} disabled={!canSend}
                     className="h-9 rounded-lg bg-brand px-4 text-sm font-bold text-white disabled:opacity-40">{busy ? "Working…" : "Send"}</button>

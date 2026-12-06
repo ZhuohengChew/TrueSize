@@ -1,4 +1,5 @@
 "use client";
+import { roomHref } from "@/lib/showcase-mode";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useApi, type ProductCard } from "@/lib/api";
@@ -97,7 +98,7 @@ export default function Catalogue() {
       {!filtered && <Hero />}
 
       {rooms && !filtered && (
-        <Link href={room ? `/room/${room.id}` : "/room"}
+        <Link href={room ? roomHref(room.id) : "/room"}
           className="flex items-center gap-3 rounded-[14px] bg-surface p-3 ring-1 ring-inset ring-card-line hover:ring-line">
           <span className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-[10px] bg-sunken text-ink"><RoomIcon size={26} /></span>
           <span className="min-w-0 flex-1">

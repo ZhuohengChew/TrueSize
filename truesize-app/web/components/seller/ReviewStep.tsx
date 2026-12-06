@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { SHOWCASE } from "@/lib/showcase-mode";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { send, useApi, type SellerProduct } from "@/lib/api";
@@ -131,7 +132,7 @@ export default function ReviewStep() {
   return (
     <SellerShell current="review" product={p}
       title={live ? "This listing is live" : "Check the 3D model"}
-      sub={live ? "Buyers can see it and place it in their room." : "Step 4 of 4. Nothing goes live until you publish."}>
+      sub={live ? (SHOWCASE ? "The listing appears in the shop in this browser tab." : "Buyers can see it and place it in their room.") : "Step 4 of 4. Nothing goes live until you publish."}>
       {failure && <Notice tone="error">{failure}</Notice>}
       {p.simulated && (
         <Notice tone="warn"><b>Sample model.</b> This was made by the test generator, which returns a stored sample whatever the photos are. It is not built from your photos. Run the Colab worker for a real model.</Notice>
@@ -198,7 +199,7 @@ export default function ReviewStep() {
             {qa && !scan && <p className="mt-2 text-xs text-muted">Limits for “Checked”: proportions within {Math.round(qa.tolerance * 100)}%, outline match {Math.round(qa.min_iou * 100)}% or more. {qa.summary}</p>}
           </section>
 
-          <Colours p={p} live={live} busy={!!busy} onPublish={() => act("publish-colours", "publish-colours")} />
+          {!SHOWCASE && <Colours p={p} live={live} busy={!!busy} onPublish={() => act("publish-colours", "publish-colours")} />}
 
           <section className="space-y-2 rounded-2xl bg-surface p-4 ring-1 ring-inset ring-card-line">
             {live ? (
@@ -213,10 +214,10 @@ export default function ReviewStep() {
               </HoldButton>
             )}
             <div className="grid grid-cols-2 gap-2">
-              <Link href={`/seller/${p.id}/edit`} className="grid h-11 place-items-center rounded-xl border border-line text-sm font-semibold hover:border-ink">Edit details or size</Link>
+              {!SHOWCASE && <Link href={`/seller/${p.id}/edit`} className="grid h-11 place-items-center rounded-xl border border-line text-sm font-semibold hover:border-ink">Edit details or size</Link>}
               <Link href={`/seller/${p.id}/photos`} className="grid h-11 place-items-center rounded-xl border border-line text-sm font-semibold hover:border-ink">{scan ? "Scan again" : "Change photos"}</Link>
             </div>
-            {!scan && <button onClick={() => setConfirm("regenerate")} disabled={!!busy || generating} className="h-11 w-full rounded-xl border border-line text-sm font-semibold hover:border-ink disabled:opacity-50">
+            {!SHOWCASE && !scan && <button onClick={() => setConfirm("regenerate")} disabled={!!busy || generating} className="h-11 w-full rounded-xl border border-line text-sm font-semibold hover:border-ink disabled:opacity-50">
               Model looks wrong? Generate again
             </button>}
             <button onClick={() => setConfirm("delete")} disabled={!!busy} className="h-9 w-full text-xs font-semibold text-muted hover:text-ink">Delete this listing</button>

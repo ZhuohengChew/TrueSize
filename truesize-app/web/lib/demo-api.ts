@@ -7,6 +7,9 @@
  *  photos, model and chat stay in this browser tab. Every model, picture, score and badge shown is a saved result
  *  of the real run, worked out with the backend's own rules. */
 import demo from "@/public/demo/pitcher/demo.json";
+import type { Badge, PhotoCheck, Product, SellerProduct } from "./api";
+import { loadCatalogue } from "./showcase-catalogue";
+import { LOCAL_ONLY, SHOWCASE, SHOWCASE_LISTING_ID } from "./showcase-mode";
 
 const DEMO_KEY = "truesize-demo";
 const RUN_KEY = "truesize-demo-run";
@@ -15,7 +18,7 @@ const SIDES = ["front", "left", "back", "right"] as const;
 
 type StageKey = "generated" | "turned" | "fixed";
 type Stage = {
-  job_id: number; turns: number; glb: string; badge: string; outline_match: number | null; iou: Record<string, number>;
+  job_id: number; turns: number; glb: string; badge: Badge; outline_match: number | null; iou: Record<string, number>;
   wl_error: number | null; hl_error: number | null; final_mm: number[]; renders: Record<string, string>;
 };
 const V = demo.versions as unknown as Record<StageKey, Stage>;
@@ -23,12 +26,12 @@ const BEFORE_JOB = V.generated.job_id, AFTER_JOB = V.fixed.job_id;
 
 type Turn = { id: number; role: "seller" | "agent"; text: string; job_id: number | null; point: null; images: string[]; at: string };
 type Run = {
-  pid: number; photos: Record<string, string>; built: boolean; turns: number; offered: boolean; fixed: boolean;
+  pid: number; listing?: SellerProduct; photos: Record<string, string>; built: boolean; turns: number; offered: boolean; fixed: boolean;
   status: "draft" | "review" | "live"; chat: Turn[]; events: { agent: string; decision: string; at: string }[];
 };
 
 const now = () => new Date().toISOString();
-const on = () => typeof window !== "undefined" && localStorage.getItem(DEMO_KEY) === "1";
+const on = () => typeof window !== "undefined" && (SHOWCASE || localStorage.getItem(DEMO_KEY) === "1");
 
 function load(): Run | null {
   try { return JSON.parse(sessionStorage.getItem(RUN_KEY) || "null"); } catch { return null; }
@@ -84,19 +87,19 @@ async function shrink(file: File, max = 1200): Promise<string> {
   return c.toDataURL("image/jpeg", 0.85);
 }
 
-const ok = { accept: true, issues: [], instruction: null, source: "rules", tilt_deg: null, tip: null };
+const ok: PhotoCheck = { accept: true, issues: [], instruction: null, source: "rules", tilt_deg: null, tip: null };
 type Json = Record<string, unknown>;
 
-function overlay(base: Json, r: Run): Json {
-  const photos = (base.photos as Json[]).map(ph => {
-    const url = r.photos[ph.view as string];
+function overlay(base: SellerProduct, r: Run): SellerProduct {
+  const photos = base.photos.map(ph => {
+    const url = r.photos[ph.view];
     return url ? { ...ph, url, thumb_url: url, check: ok } : ph;
   });
   const four = SIDES.every(v => r.photos[v]);
-  const out: Json = {
+  const out: SellerProduct = {
     ...base, photos,
-    missing: four ? [] : base.missing, can_generate: four || (base.can_generate as boolean),
-    cover_url: r.photos.front ?? base.cover_url, rotate_steps: r.turns, agent_mode: "live",
+    missing: four ? [] : base.missing, can_generate: four || base.can_generate,
+    cover_url: r.photos.front ?? base.cover_url, rotate_steps: r.turns, agent_mode: SHOWCASE ? "mock" : "live",
     worker_online: true,  // the recorded run stands in for the GPU worker, so no "generator is offline" warning
   };
   if (!r.built) return out;
@@ -135,7 +138,7 @@ function refineState(r: Run): Json {
       mean_iou: V.fixed.outline_match, score: null, current: r.fixed, created_at: now(), script_url: null, renders: {},
     });
   }
-  return { turns: r.chat, versions, status: r.status, job: null, agent_mode: "live", worker_online: false };
+  return { turns: r.chat, versions, status: r.status, job: null, agent_mode: SHOWCASE ? "mock" : "live", worker_online: false };
 }
 
 const AGENT_REPLY = (demo.chat.find(t => t.role === "agent")?.text) ?? "I'll paint the surface again from your 4 photos.";
@@ -144,6 +147,39 @@ async function real(url: string) {
   const res = await fetch(url, { cache: "no-store" });
   if (!res.ok) throw Object.assign(new Error(`The server answered ${res.status}`), { status: res.status });
   return res.json();
+}
+
+/** The demo publishes to this browser tab's shop. */
+export function publishedDemo(): Product | null {
+  if (!SHOWCASE || !on()) return null;
+  const r = run();
+  const listing = r?.listing;
+  if (!r || !listing || r.status !== "live" || !r.built) return null;
+  const p = overlay(listing, r);
+  return {
+    id: p.id, title: p.title, description: p.description, category: p.category, price: p.price,
+    stock: p.stock, sold: 0, finish: p.finish, badge: p.badge, badge_info: null, cover_url: p.cover_url,
+    stated_mm: [demo.product.size_mm.length, demo.product.size_mm.width, demo.product.size_mm.height],
+    colour_name: p.colour_name, colour_hex: p.colour_hex, credit: null, model: p.model,
+    photos: p.photos.flatMap(ph => ph.url ? [{ view: ph.view, url: ph.url, thumb_url: ph.thumb_url ?? ph.url }] : []),
+    variants: [], qa: p.qa, edits: p.edits, size_check: null, measured_by: null, scan: null,
+  };
+}
+
+async function showcaseListing(): Promise<SellerProduct> {
+  const p = demo.product;
+  return {
+    id: SHOWCASE_LISTING_ID, title: p.title, category: p.category, price: p.price, stock: p.stock,
+    description: p.description, finish: p.finish, length_mm: p.size_mm.length, width_mm: p.size_mm.width,
+    height_mm: p.size_mm.height, size_source: "typed", colour_name: p.colour_name, colour_hex: p.colour_hex,
+    photo_hex: null, colour_differs: false, status: "draft", badge: null, cover_url: null, rotate_steps: 0,
+    photos: [...SIDES, "top", "bottom"].map(view => ({
+      view, required: SIDES.some(side => side === view), url: null, thumb_url: null, check: null,
+    })),
+    missing: ["Attach the demo photos"], can_generate: false, job: null, worker_online: true, agent_mode: "mock",
+    model: null, renders: {}, iou: {}, simulated: false, colours: [], qa: null, edits: [],
+    options: (await loadCatalogue()).sellerOptions, size_check: null, scan: null,
+  };
 }
 
 /** The answer for a demo call, or null to let the request go to the backend as usual. */
@@ -155,9 +191,22 @@ export async function demoAnswer(method: string, url: string, body?: unknown): P
 
 async function answer(method: string, url: string, body?: unknown): Promise<unknown | null> {
   if (!on()) return null;
-  const r = run();
-  if (!r) return null;
   const path = url.split("?")[0];
+  if (SHOWCASE && path === "/api/seller/options" && method === "GET") return (await loadCatalogue()).sellerOptions;
+  if (SHOWCASE && path === "/api/seller/products" && method === "POST") {
+    const listing = await showcaseListing();
+    startDemoRun(listing.id);
+    const current = run()!;
+    save({ ...current, listing });
+    return listing;
+  }
+  const r = run();
+  if (SHOWCASE && path === "/api/seller/products" && method === "GET") {
+    if (!r?.listing) return { items: [] };
+    const p = overlay(r.listing, r);
+    return { items: [{ ...p, has_3d: r.built, size_mm: [p.length_mm, p.width_mm, p.height_mm] }] };
+  }
+  if (!r) return null;
 
   // My products: the demo listing shows where it stands in the demo
   if (method === "GET" && path === "/api/seller/products") {
@@ -170,12 +219,21 @@ async function answer(method: string, url: string, body?: unknown): Promise<unkn
   const m = path.match(/^\/api\/seller\/products\/(\d+)(\/.*)?$/);
   if (!m || Number(m[1]) !== r.pid) return null;
   const rest = m[2] ?? "";
-  const product = async () => overlay(await real(`/api/seller/products/${r.pid}`), r);
+  const product = async () => {
+    if (SHOWCASE && !r.listing) throw Object.assign(new Error("Start a demo listing from My products."), { status: 404 });
+    return overlay(SHOWCASE ? r.listing! : await real(`/api/seller/products/${r.pid}`), r);
+  };
   const log = (agent: string, decision: string) => logEvent(r, agent, decision);
 
   if (method === "GET" && rest === "") return product();
+  if (SHOWCASE && method === "DELETE" && rest === "") {
+    sessionStorage.removeItem(RUN_KEY);
+    memory = null;
+    return { ok: true };
+  }
 
   if (method === "POST" && rest === "/photos" && body instanceof FormData && !body.get("colour")) {
+    if (SHOWCASE) throw new Error(LOCAL_ONLY);
     const view = String(body.get("view")), file = body.get("file");
     if (file instanceof File) {
       r.photos[view] = await shrink(file);
@@ -205,6 +263,7 @@ async function answer(method: string, url: string, body?: unknown): Promise<unkn
     return product();
   }
   if (method === "POST" && rest === "/publish") {
+    if (SHOWCASE && !r.built) throw new Error("Generate the demo model first.");
     r.status = "live"; log("seller", "Published by the seller"); save(r);
     return product();
   }
@@ -218,6 +277,7 @@ async function answer(method: string, url: string, body?: unknown): Promise<unkn
   if (method === "GET" && rest === "/refine") return refineState(r);
   if (method === "POST" && rest === "/refine" && body instanceof FormData) {
     const images: string[] = [];
+    if (SHOWCASE && body.has("detail_photos")) throw new Error(LOCAL_ONLY);
     for (const f of body.getAll("detail_photos")) if (f instanceof File) images.push(await shrink(f, 800));
     const text = String(body.get("message") || "");
     await new Promise(res => setTimeout(res, 1000));  // a short "thinking" pause, then the reply types out

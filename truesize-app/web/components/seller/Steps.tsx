@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { SHOWCASE } from "@/lib/showcase-mode";
 import type { SellerProduct } from "@/lib/api";
 import { CheckIcon, ChevronIcon } from "../icons";
 
@@ -16,7 +17,7 @@ const STEPS: { key: StepKey; label: string }[] = [
 /** Where each step lives, and whether the seller can open it yet. */
 function target(key: StepKey, p: SellerProduct | null): string | null {
   if (!p) return null;
-  if (key === "details") return `/seller/${p.id}/edit`;
+  if (key === "details") return SHOWCASE ? null : `/seller/${p.id}/edit`;
   if (key === "photos") return `/seller/${p.id}/photos`;
   if (key === "generate") return p.job ? `/seller/${p.id}/generate` : null;
   return p.model ? `/seller/${p.id}/review` : null;

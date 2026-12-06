@@ -1,4 +1,5 @@
 "use client";
+import { SHOWCASE } from "@/lib/showcase-mode";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useDemoMode, warmDemo } from "@/lib/demo";
@@ -299,7 +300,7 @@ export default function PhotoStep() {
         </div>
       )}
       {/* the ways in; the camera is the suggested one, unless the model is already a scan */}
-      <nav aria-label="Add the photos" className={`grid gap-2 ${scanTile ? "grid-cols-3 sm:max-w-md" : "grid-cols-2 sm:max-w-sm"}`}>
+      {SHOWCASE ? <p className="text-sm text-muted">Run TrueSize locally to upload photos or scans.</p> : <nav aria-label="Add the photos" className={`grid gap-2 ${scanTile ? "grid-cols-3 sm:max-w-md" : "grid-cols-2 sm:max-w-sm"}`}>
         {([
           { href: `/seller/${p.id}/capture`, Icon: CameraIcon, title: "Camera", label: "Take the photos with the camera", main: !scanned },
           { href: `/seller/${p.id}/upload`, Icon: UploadIcon, title: "Upload", label: "Upload photos you already have", main: false },
@@ -315,9 +316,9 @@ export default function PhotoStep() {
           <button type="button" onClick={() => setScanSheet(true)} aria-label="Scan it in 3D" className={`${tile} ring-1 ring-card-line`}>
             <ScanIcon size={24} /><span>3D scan</span>
           </button>)}
-      </nav>
-      <ScanSheet productId={p.id} open={scanSheet} onClose={() => setScanSheet(false)} device={device}
-        onUploaded={d => { setFresh(d); setScanSheet(false); }} />
+      </nav>}
+      {!SHOWCASE && <ScanSheet productId={p.id} open={scanSheet} onClose={() => setScanSheet(false)} device={device}
+        onUploaded={d => { setFresh(d); setScanSheet(false); }} />}
 
       {scanned ? (
         <>
@@ -334,7 +335,7 @@ export default function PhotoStep() {
             <PhotoTips compact />
           </section>
 
-          <SizeSlot product={p} onChange={setFresh} />
+          {!SHOWCASE && <SizeSlot product={p} onChange={setFresh} />}
         </>
       )}
 

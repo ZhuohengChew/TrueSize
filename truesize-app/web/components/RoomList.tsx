@@ -1,4 +1,5 @@
 "use client";
+import { SHOWCASE, roomHref } from "@/lib/showcase-mode";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
@@ -114,7 +115,7 @@ function RoomRow({ room, open, onOpen, onShop, onMore, onDelete }: {
         className={`relative rounded-[14px] bg-surface ring-1 ring-inset ring-card-line [touch-action:pan-y] ${drag === null ? "transition-transform duration-200" : ""}`}
       >
         <div className="flex items-center">
-          <Link href={`/room/${room.id}`} className="flex min-w-0 flex-1 items-center gap-3 p-3">
+          <Link href={roomHref(room.id)} className="flex min-w-0 flex-1 items-center gap-3 p-3">
             <RoomCardBody room={room} />
           </Link>
           <button type="button" onClick={onMore} aria-label={`More for ${room.name}`}
@@ -183,7 +184,7 @@ export default function RoomList() {
     const pending = adding ? takePending() : null;
     const item = pending ? placeInRoom(named.id, pending) : null;
     // from "Try it in my room", Back should not land on the make-a-room-first page again
-    const to = `/room/${named.id}${item ? `?item=${item}` : ""}` as const;
+    const to = roomHref(named.id, item);
     if (adding) router.replace(to); else router.push(to);
   };
   const makeOwn = () => {
@@ -253,6 +254,7 @@ export default function RoomList() {
         )}
         {add === "own" && (
           <div className="space-y-4">
+            {SHOWCASE ? <p className="text-sm text-muted">Run TrueSize locally to read a floor plan image.</p> : <>
             <PlanUpload form={form} onPick={r => {
               // the buyer checks the size the AI read, in the same fields as a typed one
               setForm({ name: r.name, w: String(r.w), d: String(r.d) });
@@ -262,6 +264,7 @@ export default function RoomList() {
             <div className="flex items-center gap-3 text-[12px] font-semibold text-muted" aria-hidden="true">
               <span className="h-px flex-1 bg-line" />or type it<span className="h-px flex-1 bg-line" />
             </div>
+            </>}
             <form onSubmit={e => { e.preventDefault(); makeOwn(); }} className="space-y-3">
               <div>
                 <p className="text-sm text-muted">Measure wall to wall.</p>

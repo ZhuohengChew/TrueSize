@@ -1,4 +1,5 @@
 "use client";
+import { getJson } from "./api";
 import { useEffect, useRef, useState } from "react";
 import type { Product } from "./api";
 import type { Placed } from "./room";
@@ -43,8 +44,7 @@ const glbs = new Map<string, Promise<string | null>>();
 function glbFor(productId: number, variantId: number | null): Promise<string | null> {
   const k = `${productId}:${variantId ?? "base"}`;
   if (!glbs.has(k)) {
-    glbs.set(k, fetch(`/api/products/${productId}`)
-      .then(r => (r.ok ? (r.json() as Promise<Product>) : null))
+    glbs.set(k, getJson<Product>(`/api/products/${productId}`)
       .then(p => {
         if (!p) return null;
         const m = variantId == null ? p.model : p.variants.find(v => v.id === variantId)?.model ?? p.model;

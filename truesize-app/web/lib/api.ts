@@ -1,6 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { demoAnswer } from "./demo-api";
+import { showcaseAnswer } from "./showcase-api";
+import { LOCAL_ONLY, SHOWCASE } from "./showcase-mode";
 
 export type Badge = "verified" | "corrected" | "stated";
 
@@ -117,6 +119,7 @@ export type ApiError = Error & { status?: number };
 export async function getJson<T>(url: string): Promise<T> {
   const demo = await demoAnswer("GET", url);  // demo mode only: the recorded run answers (lib/demo-api.ts)
   if (demo !== null) return demo as T;
+  if (SHOWCASE) return await showcaseAnswer("GET", url) as T;
   const r = await fetch(url, { cache: "no-store" });
   if (!r.ok) {
     let msg = r.status === 404 ? "Not found" : `The server answered ${r.status}`;
@@ -154,6 +157,7 @@ export function useApi<T>(url: string | null) {
 export async function send<T>(method: "POST" | "PATCH" | "DELETE", url: string, body?: object | FormData): Promise<T> {
   const demo = await demoAnswer(method, url, body);
   if (demo !== null) return demo as T;
+  if (SHOWCASE) return await showcaseAnswer(method, url, body) as T;
   const form = typeof FormData !== "undefined" && body instanceof FormData;
   let r: Response;
   try {
@@ -180,6 +184,7 @@ export async function send<T>(method: "POST" | "PATCH" | "DELETE", url: string, 
 /** POST a 3D scan file (GLB, metres) from another scan app, with upload progress (fetch has none).
  *  onProgress gets 0 to 1 while the file is sent; the backend then measures and checks it. */
 export function uploadScan(productId: number, file: File, onProgress: (share: number) => void): Promise<SellerProduct> {
+  if (SHOWCASE) return Promise.reject(new Error(LOCAL_ONLY));
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", `/api/seller/products/${productId}/scan`);
