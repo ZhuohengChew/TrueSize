@@ -5,6 +5,7 @@ import { send, useApi, type SellerProduct } from "@/lib/api";
 import ColourPicker from "./ColourPicker";
 import SizeReader, { type SizeMm } from "./SizeReader";
 import { LoadState, Notice, SellerShell } from "./Steps";
+import { SHOWCASE } from "@/lib/showcase-mode";
 import { useDemoMode } from "@/lib/demo";
 import { startDemoRun } from "@/lib/demo-api";
 import demo from "@/public/demo/pitcher/demo.json";
@@ -110,7 +111,7 @@ function FormBody({ product, categories, finishes }: { product: SellerProduct | 
       const saved = product
         ? await send<SellerProduct>("PATCH", `/api/seller/products/${product.id}`, body)
         : await send<SellerProduct>("POST", "/api/seller/products", body);
-      if (demoOn && !product) startDemoRun(saved.id);  // demo mode: the recorded run answers for this listing
+      if (!SHOWCASE && demoOn && !product) startDemoRun(saved.id);  // demo mode: the recorded run answers for this listing
       // first time through: on to the photos. Later edits: back to where the listing stands.
       router.push(saved.model ? `/seller/${saved.id}/review` : `/seller/${saved.id}/photos`);
     } catch (e) {
@@ -132,6 +133,7 @@ function FormBody({ product, categories, finishes }: { product: SellerProduct | 
           <button type="button" onClick={fillDemo} className="h-10 rounded-xl bg-white px-4 text-sm font-bold text-ink">Fill demo listing</button>
         </div>
       )}
+      <fieldset disabled={SHOWCASE} className="space-y-3">
       <section className="space-y-4 rounded-2xl bg-surface p-4 ring-1 ring-inset ring-card-line">
         <h2 className="text-[17px] font-bold">Basic information</h2>
         <Field label="Product name" htmlFor="title" error={errors.title}>
@@ -171,7 +173,7 @@ function FormBody({ product, categories, finishes }: { product: SellerProduct | 
             Measure the product with a ruler or tape. Buyers will see it in their room at exactly this size, so photos alone are not enough.
           </p>
         </div>
-        <SizeReader title={f.title} description={f.description} productId={product?.id} onUse={applySize} onConflicts={setAsking} />
+        {!SHOWCASE && <SizeReader title={f.title} description={f.description} productId={product?.id} onUse={applySize} onConflicts={setAsking} />}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Field label="Length" htmlFor="length" error={errors.length} hint="Longer side on the floor">
             <input id="length" inputMode="decimal" value={f.length} onChange={e => setDim("length", e.target.value)} className={input(errors.length, asking.includes("length"))} />
@@ -206,6 +208,7 @@ function FormBody({ product, categories, finishes }: { product: SellerProduct | 
         </fieldset>
       </section>
 
+      </fieldset>
       <div className="flex justify-end gap-3 pb-6">
         <button type="button" onClick={() => router.push(product?.model ? `/seller/${product.id}/review` : "/seller")}
           className="h-11 rounded-xl border border-line bg-surface px-5 text-sm font-semibold">Cancel</button>
@@ -221,7 +224,7 @@ export function NewListing() {
   const { data, error, loading, reload } = useApi<{ categories: string[]; finishes: string[] }>("/api/seller/options");
   if (!data) return <LoadState loading={loading} error={error} onRetry={reload} />;
   return (
-    <SellerShell current="details" product={null} title="Add a new product" sub="Step 1 of 4. Tell buyers what it is and how big it really is.">
+    <SellerShell current="details" product={null} title="Add a new product" sub={SHOWCASE ? "Try the recorded pitcher listing. Run TrueSize locally to add your own listing." : "Step 1 of 4. Tell buyers what it is and how big it really is."}>
       <FormBody product={null} categories={data.categories} finishes={data.finishes} />
     </SellerShell>
   );

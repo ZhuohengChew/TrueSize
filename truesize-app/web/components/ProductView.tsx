@@ -1,4 +1,5 @@
 "use client";
+import { SHOWCASE, roomHref } from "@/lib/showcase-mode";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -153,7 +154,7 @@ export default function ProductView() {
   const onReady = useCallback((el: ViewerElement) => {
     viewer.current = el;
     // Any Android phone can use the AR app, even when Chrome itself has no AR.
-    const can = el.canActivateAR || isAndroid();
+    const can = el.canActivateAR || (!SHOWCASE && isAndroid());
     setCanAR(can);
     // arrived from the laptop QR code or the app page: go straight to the AR steps
     if (wantsAr && can && !autoOpened.current) { autoOpened.current = true; setArOpen(true); }
@@ -172,7 +173,7 @@ export default function ProductView() {
     if (!el) return;
     setStarting(true);
     const glb = (product && pickOf(product, picked ?? colourParam).model?.glb_url) || null;
-    if (isAndroid() && !browserAr && glb && product) {
+    if (!SHOWCASE && isAndroid() && !browserAr && glb && product) {
       // native app: anchored to the floor, so it stays put at 100% size
       window.location.href = nativeArLink(glb, product.title);
       setTimeout(() => { setStarting(false); setArOpen(false); }, 3000);
@@ -210,7 +211,7 @@ export default function ProductView() {
     };
     if (room) {
       const placed = placeInRoom(room.id, item);
-      router.push(`/room/${room.id}${placed ? `?item=${placed}` : ""}`);
+      router.push(roomHref(room.id, placed));
     } else {
       setPending(item);  // placed once the buyer has made a room
       router.push("/room?add=1");
@@ -391,7 +392,8 @@ export default function ProductView() {
 
       {arOk && m && size && (
         <ArSheet open={arOpen} onClose={() => setArOpen(false)} canAR={canAR}
-          surface={surfaceFor(m.length_mm, product.category)} sizeText={sizeLine(size)} starting={starting} onStart={startAr} />
+          surface={surfaceFor(m.length_mm, product.category)} sizeText={sizeLine(size)} starting={starting} onStart={startAr}
+          onNative={SHOWCASE && isAndroid() ? () => { window.location.href = nativeArLink(m.glb_url, product.title); } : undefined} />
       )}
       {arOk && (
         <Sheet open={fitOpen} onClose={() => setFitOpen(false)} title="Will it fit?">

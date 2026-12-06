@@ -1,5 +1,6 @@
 "use client";
 import { useSyncExternalStore } from "react";
+import { SHOWCASE } from "./showcase-mode";
 
 /** Demo mode for the pitch: when it is on, the listing form gets a one-click "Fill demo listing", and the real
  *  Seller Centre pages answer from the recorded pitcher run (lib/demo-api.ts). Kept in this browser only. */
@@ -20,7 +21,7 @@ export function useDemoMode(): [boolean, (on: boolean) => void] {
     if (v) localStorage.setItem(KEY, "1"); else localStorage.removeItem(KEY);
     window.dispatchEvent(new Event(EVENT));
   };
-  return [on, set];
+  return [SHOWCASE || on, set];
 }
 
 /** Load the 3D viewer code and the recorded models ahead of time (from the photos step), so the review page

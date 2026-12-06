@@ -1,6 +1,7 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { send, type Badge, type FitResult } from "@/lib/api";
+import { SHOWCASE } from "@/lib/showcase-mode";
 import { cm } from "@/lib/format";
 import { ChevronIcon, CrossCircle, CrossIcon, InfoIcon, RoomIcon, TickCircle } from "./icons";
 
@@ -131,8 +132,8 @@ export default function FitCheck({ productId, variantId, badge, result, onResult
 
   return (
     <section aria-label="Will it fit?">
-      <p className="text-sm text-muted">Describe your space. We check it against the size measured on this 3D model.</p>
-      <form onSubmit={onWords} className="mt-3 flex gap-2">
+      <p className="text-sm text-muted">{SHOWCASE ? "Enter your space dimensions to check the measured model." : "Describe your space. We check it against the size measured on this 3D model."}</p>
+      {!SHOWCASE && <form onSubmit={onWords} className="mt-3 flex gap-2">
         <label htmlFor="fit-question" className="sr-only">Your space</label>
         <input id="fit-question" value={question} maxLength={300} onChange={e => setQuestion(e.target.value)}
           placeholder="Example: gap is 1.2 m, 60 cm deep" className={field} />
@@ -140,9 +141,9 @@ export default function FitCheck({ productId, variantId, badge, result, onResult
           className="h-12 shrink-0 rounded-xl bg-brand px-5 text-[15px] font-bold text-white hover:bg-brand-dark disabled:opacity-60">
           {busy ? "Checking…" : "Check"}
         </button>
-      </form>
-      <details className="mt-1">
-        <summary className="flex h-11 cursor-pointer items-center text-sm font-bold text-price">Type the numbers instead</summary>
+      </form>}
+      <details className="mt-1" open={SHOWCASE || undefined}>
+        <summary className={SHOWCASE ? "sr-only" : "flex h-11 cursor-pointer items-center text-sm font-bold text-price"}>Type the numbers instead</summary>
         <form onSubmit={onBoxes} className="grid grid-cols-3 gap-2">
           {AXES.map(([k, label]) => (
             <div key={k}>

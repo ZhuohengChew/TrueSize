@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { SHOWCASE } from "@/lib/showcase-mode";
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { useApi, type ProductCard } from "@/lib/api";
@@ -167,8 +168,10 @@ function RoomHelper({ room }: { room: Room }) {
 }
 
 export default function RoomView() {
-  const { id } = useParams<{ id: string }>();
-  const pre = useSearchParams().get("item");
+  const params = useParams<{ id: string }>();
+  const query = useSearchParams();
+  const id = SHOWCASE ? query.get("room") ?? "" : params.id;
+  const pre = query.get("item");
   const rooms = useRooms();
   const room = rooms?.rooms.find(r => r.id === id) ?? null;
   const [selected, setSelected] = useState<Target | null>(pre ? { type: "placed", id: pre } : null);

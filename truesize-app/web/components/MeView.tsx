@@ -1,4 +1,5 @@
 "use client";
+import { roomHref } from "@/lib/showcase-mode";
 import Link from "next/link";
 import { useEffect } from "react";
 import { useApi, type ProductCard } from "@/lib/api";
@@ -84,7 +85,7 @@ export default function MeView({ savedOnly = false }: { savedOnly?: boolean }) {
             // the room the shop uses comes first
             ? [current!, ...rooms.rooms.filter(r => r.id !== current?.id)].slice(0, 2).map(r => <RoomCard key={r.id} room={r} active={r.id === current?.id} />)
             : <Row href="/room" Icon={RoomIcon} label="Manage Rooms" />}
-        {current && !current.gap && <Row href={`/room/${current.id}`} Icon={RoomIcon} label="Add a gap" hint="Then we'll check what fits" />}
+        {current && !current.gap && <Row href={roomHref(current.id)} Icon={RoomIcon} label="Add a gap" hint="Then we'll check what fits" />}
       </section>
       </>}
       <section id="saved" aria-labelledby={savedOnly ? undefined : "saved-title"} aria-label={savedOnly ? "Saved products" : undefined} className="scroll-mt-24 space-y-2">

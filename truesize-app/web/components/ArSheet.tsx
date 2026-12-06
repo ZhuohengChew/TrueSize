@@ -167,15 +167,16 @@ function PhoneWaiting({ loading }: { loading: boolean }) {
   );
 }
 
-export default function ArSheet({ open, onClose, canAR, surface, sizeText, starting, onStart }: {
+export default function ArSheet({ open, onClose, canAR, surface, sizeText, starting, onStart, onNative }: {
   open: boolean; onClose: () => void; canAR: boolean | null; // null: the 3D model is still loading
-  surface: string; sizeText: string; starting: boolean; onStart: () => void;
+  surface: string; sizeText: string; starting: boolean; onStart: () => void; onNative?: () => void;
 }) {
   return (
     <Sheet open={open} onClose={onClose} title={canAR || isMobileDevice() ? "View in your room" : "See it in your room"}>
       {canAR
         ? <PhoneSteps surface={surface} sizeText={sizeText} starting={starting} onStart={onStart} />
         : isMobileDevice() ? <PhoneWaiting loading={canAR === null} /> : <LaptopQr />}
+      {onNative && <button onClick={onNative} className="mt-3 w-full rounded-xl border border-line p-3 text-sm font-semibold">Open the TrueSize Android app</button>}
     </Sheet>
   );
 }

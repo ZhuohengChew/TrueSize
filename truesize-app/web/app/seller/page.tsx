@@ -4,6 +4,7 @@ import { useApi, type Badge } from "@/lib/api";
 import { rm, sizeLine } from "@/lib/format";
 import { CubeIcon } from "@/components/icons";
 import { BadgeTag } from "@/components/TrustBadge";
+import { SHOWCASE } from "@/lib/showcase-mode";
 import { DEMO_PRODUCT_ID, useDemoMode } from "@/lib/demo";
 
 type Row = {
@@ -40,19 +41,21 @@ export default function SellerHome() {
           <p className="text-sm text-muted">Listings with a 3D model that buyers can place in their room.</p>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={() => setDemo(!demo)} aria-pressed={demo}
+          {!SHOWCASE && <button onClick={() => setDemo(!demo)} aria-pressed={demo}
             className={`h-12 rounded-xl px-4 text-sm font-bold ${demo ? "bg-ink text-white" : "border border-line bg-surface text-ink hover:bg-page"}`}>
             {demo ? "Demo on" : "Demo"}
-          </button>
+          </button>}
           <Link href="/seller/new" className="grid h-12 place-items-center rounded-xl bg-brand px-5 text-sm font-bold text-white hover:bg-brand-dark">
-            + Add a new product
+            {SHOWCASE ? "+ Start the seller demo" : "+ Add a new product"}
           </Link>
         </div>
       </div>
 
       {demo && (
         <p className="rounded-2xl bg-ink px-4 py-3 text-sm text-white">
-          <b>You&rsquo;re in demo mode.</b> Every step is a mock that plays a recorded run, so nothing waits. Tap Demo on to leave.
+          <b>You&rsquo;re in demo mode.</b> {SHOWCASE
+            ? "Follow a recorded 3D run. Your listing and changes stay in this browser tab."
+            : "Each step replays a recorded run. Tap Demo on to leave."}
         </p>
       )}
 

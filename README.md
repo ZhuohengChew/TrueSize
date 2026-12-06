@@ -64,6 +64,27 @@ The storefront uses Next.js, TypeScript, Tailwind CSS, and Google’s `<model-vi
 
 **Inside the product**, the refine chat can escalate to `codex exec` for custom mesh work. For a scan, Codex writes and runs a repair script on the backend host. For generated models, the Colab worker can run Codex with photo evidence and scripts that worked on earlier products. The backend checks the candidate and the seller can compare versions before keeping it. [Local scan repair](truesize-app/api/app/codex_local.py) · [Colab repair](truesize-app/worker/stage_codex.py)
 
+## Static showcase
+
+The showcase runs the buyer catalogue and room planner in the browser. The seller demo replays the pitcher run and publishes a sample listing in the current browser tab. Photo and scan uploads, live AI, and floor-plan image reading are available in the local app below.
+
+After installing the local Python and Node dependencies, build from the repository root with the API virtual environment active.
+
+```bash
+python truesize-app/tools/export_showcase.py --build
+python -m http.server 4173 --bind 127.0.0.1 --directory truesize-app/web/out
+```
+
+Open [localhost:4173](http://localhost:4173). The export reads the committed demo database and copies the buyer assets it references. It checks the output against the public file list and Cloudflare Pages limits.
+
+To publish, upload only `truesize-app/web/out` to a [Cloudflare Pages Direct Upload project](https://developers.cloudflare.com/pages/get-started/direct-upload/). The export needs no Cloudflare environment variables or secrets. You can also use Wrangler without adding it to the project's dependencies.
+
+```bash
+npx wrangler pages deploy truesize-app/web/out --project-name YOUR_PAGES_PROJECT --branch main
+```
+
+iPhone Quick Look uses the exported USDZ where available, including the lamp. Android uses the browser's AR options. Build the native Android app locally for in-room lamp controls.
+
 ## Run locally
 
 Use Python 3.14 and Node.js 22 or newer. The demo catalogue runs in mock mode with the checked-in assets. It needs no OpenAI key or GPU.

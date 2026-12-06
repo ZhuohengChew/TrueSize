@@ -1,3 +1,4 @@
+import { roomHref } from "@/lib/showcase-mode";
 import Link from "next/link";
 import type { Room } from "@/lib/room";
 import { BagIcon, ChevronIcon } from "./icons";
@@ -45,7 +46,7 @@ export function RoomCardBody({ room, active }: { room: Room; active?: boolean })
 
 export default function RoomCard({ room, active }: { room: Room; active?: boolean }) {
   return (
-    <Link href={`/room/${room.id}`} className="flex items-center gap-3 rounded-[14px] bg-surface p-3 ring-1 ring-inset ring-card-line hover:ring-line">
+    <Link href={roomHref(room.id)} className="flex items-center gap-3 rounded-[14px] bg-surface p-3 ring-1 ring-inset ring-card-line hover:ring-line">
       <RoomCardBody room={room} active={active} />
       <ChevronIcon size={18} className="shrink-0 text-muted" />
     </Link>
