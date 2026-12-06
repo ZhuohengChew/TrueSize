@@ -1,6 +1,4 @@
-# TrueSize AR
-
-**See if it fits before you buy. Build the 3D listing with the phone you already have.**
+<p align="center"><img src="docs/images/header.jpg" alt="TrueSize: see it at real size, before you buy. Sellers turn photos or a LiDAR scan into a true-size 3D listing; buyers check the fit and place it in their room."></p>
 
 TrueSize AR is a Shopee-style marketplace prototype for the **Sea × OpenAI Regional Codex Hackathon, Malaysia · 5 December 2026**. Sellers turn product photos and measurements, or a LiDAR scan, into a 3D listing. Buyers can compare colours, check the fit in a floor plan, and place the item at real size through their phone camera.
 
