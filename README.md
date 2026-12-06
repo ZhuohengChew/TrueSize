@@ -2,7 +2,7 @@
 
 TrueSize AR is a Shopee-style marketplace prototype for the **Sea × OpenAI Regional Codex Hackathon, Malaysia · 5 December 2026**. Sellers turn product photos and measurements, or a LiDAR scan, into a 3D listing. Buyers can compare colours, check the fit in a floor plan, and place the item at real size through their phone camera.
 
-[Try the demo](#try-the-demo) · [Run locally](#run-locally) · [How it works](#how-it-works) · [Use of Codex](#use-of-codex)
+[Live demo](https://truesize-showcase.pages.dev/) · [Try the demo](#try-the-demo) · [Run locally](#run-locally) · [How it works](#how-it-works) · [Use of Codex](#use-of-codex)
 
 ![The buyer app on four phones: find a product with a 3D model, rotate and zoom it, compare two colours at the same scale, and check it fits in a floor plan](docs/images/showcase-buyer.jpg)
 
@@ -14,7 +14,9 @@ A product photo shows what an ottoman looks like. It leaves the buyer to work ou
 
 ## Try the demo
 
-The checked-in catalogue includes the ottoman, a hand-painted pitcher, a desk lamp, gaming mice, and a controller. Start the app using the steps below, then follow either path.
+**Try it here:** [truesize-showcase.pages.dev](https://truesize-showcase.pages.dev/)
+
+The checked-in catalogue includes the ottoman, a hand-painted pitcher, a desk lamp, gaming mice, and a controller. Open the live demo or run the app locally, then follow either path.
 
 ### Buyer · will it fit?
 
