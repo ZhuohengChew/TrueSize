@@ -6,19 +6,17 @@ TrueSize AR is a Shopee-style marketplace prototype for the **Sea × OpenAI Regi
 
 [Try the demo](#try-the-demo) · [Run locally](#run-locally) · [How it works](#how-it-works) · [Use of Codex](#use-of-codex)
 
+![The buyer app on four phones: find a product with a 3D model, rotate and zoom it, compare two colours at the same scale, and check it fits in a floor plan](docs/images/showcase-buyer.jpg)
+
 ## Why it matters
 
 A product photo shows what an ottoman looks like. It leaves the buyer to work out whether it will fit between their bed and wardrobe. Small sellers can measure the item and take photos, but producing a 3D model takes a different set of tools. TrueSize gives sellers a way to make and check that model, and gives buyers the finished dimensions and a space of their own to try it in.
 
 **Build direction · AI-Native Products & Operations.** AI reads listing details, guides photo capture, checks the generated model, and helps the seller repair it. The quality check uses seller-supplied evidence and can retry a weak result or ask for a specific retake. Code measures the model and computes fit. The seller chooses which version to publish.
 
-![Four photos of a gaming mouse above six renders of the 130.1 × 75.1 × 42.5 mm model](TrueSize_3D_Generation/results/mouseB/compare_photos_vs_model.jpg)
-
-*Photo-to-3D reference result from the repo. The model was fitted to the measured dimensions of the mouse.*
-
 ## Try the demo
 
-The checked-in catalogue includes the ottoman, gaming mice, and a controller. Start the app using the steps below, then follow either path.
+The checked-in catalogue includes the ottoman, a hand-painted pitcher, a desk lamp, gaming mice, and a controller. Start the app using the steps below, then follow either path.
 
 ### Buyer · will it fit?
 
@@ -27,16 +25,22 @@ The checked-in catalogue includes the ottoman, gaming mice, and a controller. St
 3. Choose **Try it in my room** and start with the **Sample bedroom**. Drag the ottoman around the plan to see where it clears or hits furniture. Drop a smaller product onto furniture to try a stacked layout.
 4. On a compatible phone, choose **View in your room** and place a product through the camera at fixed scale. Use the 3D viewer and room planner on desktop.
 
-| Compare colours at the same scale | Check the ottoman in the sample bedroom |
-| --- | --- |
-| [![TrueSize shows the tan and grey ottoman models side by side.](docs/images/compare-colours.webp)](docs/images/compare-colours.webp) | [![TrueSize places the ottoman beside the bed in a 3.00 by 3.60 metre floor plan.](docs/images/room-planner.webp)](docs/images/room-planner.webp) |
+<p align="center"><img src="docs/images/showcase-lamp-ar.jpg" width="620" alt="The coral desk lamp placed on a desk at 59.7 by 21.6 by 55.4 cm, first with its light off, then switched on"></p>
+
+*Place the desk lamp at real size, then switch its light on and off: in iPhone Quick Look through the AR configuration control, or with the light button in the Android app. Mockup of the AR view.*
 
 ### Seller · make and repair a listing
 
 1. Go to **Seller Centre → Add a new product**. Enter the item details and its measured size.
-2. Upload front, left, back, and right photos, or use guided capture. Choose **Generate 3D model**. For the scan path, pick **3D scan** and use TrueSize Scan on a LiDAR-capable iPhone or upload a metric GLB from another scan app.
+2. Upload front, left, back, and right photos, or use guided capture. Choose **Generate 3D model**. For the scan path, pick **3D scan** and use TrueSize Scan on a LiDAR-capable iPhone ([install guide](docs/install-truesize-scan.md)) or upload a metric GLB from another scan app.
 3. Review the model and its size report. In the refine chat, describe the problem and tap the affected area. For a scan, try a request such as “Remove the slice of table under this.”
 4. Inspect **Before and after**. Choose **Keep this change** when the repair looks right, then **Hold to publish** to put the listing in the shop.
+
+**No-wait demo.** On **My products**, tap **Demo**. Then **Fill demo listing** and **Attach demo photos** fill the pitcher listing in two clicks, and **Generate 3D model** plays a recorded real run with no GPU wait.
+
+![The seller flow on four phones: scan a desk lamp with LiDAR, build the model on the phone, check its measured size, then review and publish it](docs/images/showcase-seller.jpg)
+
+*Screens 1–3 are mockups of the TrueSize Scan iPhone app. Every other screen in this README is the running app.*
 
 ## How it works
 
@@ -92,7 +96,7 @@ Open [http://localhost:3000](http://localhost:3000). The site forwards API and a
 | Seller workflow without a GPU | From `truesize-app/`, run `api/.venv/bin/python tools/fake_worker.py --loop` (Windows uses `api\.venv\Scripts\python`). The worker returns a stored sample and marks the result as simulated. |
 | Live photo generation | Run the [Colab worker](truesize-app/worker/README.md#running-the-worker) with a T4 GPU, the site’s HTTPS address, and the matching `WORKER_TOKEN` from `api/.env`. |
 | Live GPT and custom repair | Set `AGENT_MODE=live` and `OPENAI_API_KEY` in `api/.env` for GPT. Sign in to the Codex CLI on the API host for local scan repairs. For worker-side edits, run the notebook’s optional Codex setup cell. |
-| Camera and AR on a phone | Open the site through its HTTPS tunnel. For Android’s native path, build and install [TrueSize AR](truesize-app/AGENTS.md#layout). To build the separate iPhone seller app, use the [iOS workflow](.github/workflows/ios-scan.yml). |
+| Camera and AR on a phone | Open the site through its HTTPS tunnel. For Android’s native path, build and install [TrueSize AR](truesize-app/AGENTS.md#layout). To install the iPhone seller app, follow [Install TrueSize Scan](docs/install-truesize-scan.md). |
 
 ### Run the checks
 
@@ -111,8 +115,11 @@ npm run lint
 ## Project links and credits
 
 - **Product source.** [Web storefront](truesize-app/web) · [FastAPI backend](truesize-app/api/app) · [Colab worker](truesize-app/worker) · [Refine evaluation](truesize-app/eval/refine)
-- **Reused scanner code.** TrueSize Scan incorporates the iPhone Object Capture code from AnyView. This repository connects it to marketplace listings, checks the measured dimensions, and adds repair and seller review. [AnyView scanner source](https://github.com/goh1217/AnyView/pull/23)
 - **Reference experiments.** [Hunyuan multi-view generation](TrueSize_3D_Generation) · [Photogrammetry and metric calibration](truesize/README.md) · [Original architecture plan](docs/02-system-architecture.md)
 - **Support and contributions.** Open a repository issue with the route, steps, and device or browser. [Issue tracker](https://github.com/ZhuohengChew/TrueSize/issues) · [Contributing](CONTRIBUTING.md)
-- **Contributors.** [ZhuohengChew](https://github.com/ZhuohengChew) · [goh1217](https://github.com/goh1217) · [mkuangdotcom](https://github.com/mkuangdotcom)
-- **Demo data.** The recliner and ottoman samples credit the Amazon Berkeley Objects dataset (CC BY-NC 4.0). [Demo listing metadata](truesize-app/api/seed/seed.json)
+- **Built by Team AnyView.** [ZhuohengChew](https://github.com/ZhuohengChew) · [goh1217](https://github.com/goh1217) · [mkuangdotcom](https://github.com/mkuangdotcom)
+- **Demo data.** The recliner and ottoman samples credit the Amazon Berkeley Objects dataset (CC BY-NC 4.0). The desk lamp model is by [Grab3D](https://grab3d.com/models/furniture/desk-lamp/) (CC0 1.0). [Demo listing metadata](truesize-app/api/seed/seed.json)
+
+## License
+
+The code is released under the [MIT License](LICENSE), copyright Team AnyView (M. K. Foo, C. Z. Goh and Z. H. Chew). The demo assets keep their own terms: the recliner and ottoman come from the Amazon Berkeley Objects dataset (CC BY-NC 4.0, non-commercial use only), and the desk lamp model is by Grab3D (CC0 1.0). The team took the photos for the other demo products and made their 3D models, and they are covered by the MIT License with the code.

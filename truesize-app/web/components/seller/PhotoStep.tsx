@@ -2,6 +2,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useDemoMode, warmDemo } from "@/lib/demo";
+import { attachDemoPhotos, isDemoRun } from "@/lib/demo-api";
 import { getJson, send, useApi, type PhotoCheck, type SellerPhoto, type SellerProduct } from "@/lib/api";
 import Link from "next/link";
 import { cm, sizeLine } from "@/lib/format";
@@ -277,6 +278,12 @@ export default function PhotoStep() {
   };
   const sides = p.photos.filter(x => x.required), extra = p.photos.filter(x => !x.required);
   const scanned = !!p.scan && !!p.model && !generating;
+  // demo mode: one click attaches the pitcher's five photos, so the pitch skips adding them one by one
+  const demoPhotos = demoOn && isDemoRun(p.id) && !scanned && !p.model
+    && !(sides.every(x => x.url) && extra.some(x => x.view === "bottom" && x.url));
+  const attachDemo = () => {
+    if (attachDemoPhotos(p.id)) getJson<SellerProduct>(`/api/seller/products/${p.id}`).then(setFresh, e => setFailure((e as Error).message));
+  };
   // the bar shows once it has something to do: building, ready to build, or the photos are in and something else is missing
   const bar = !scanned && (generating || p.can_generate || sides.every(x => x.url));
   // the scan runs on a LiDAR iPhone: there the tile opens the app, on a laptop a QR code; Android has no Object Capture
@@ -285,6 +292,12 @@ export default function PhotoStep() {
 
   return (
     <SellerShell current="photos" product={p} title="Product photos" sub="Step 2 of 4">
+      {demoPhotos && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-ink px-4 py-3 text-white">
+          <p className="text-sm"><b>Demo mode.</b> Attach the pitcher&rsquo;s 5 photos in one click: front, left, back, right and bottom.</p>
+          <button type="button" onClick={attachDemo} className="h-10 rounded-xl bg-white px-4 text-sm font-bold text-ink">Attach demo photos</button>
+        </div>
+      )}
       {/* the ways in; the camera is the suggested one, unless the model is already a scan */}
       <nav aria-label="Add the photos" className={`grid gap-2 ${scanTile ? "grid-cols-3 sm:max-w-md" : "grid-cols-2 sm:max-w-sm"}`}>
         {([

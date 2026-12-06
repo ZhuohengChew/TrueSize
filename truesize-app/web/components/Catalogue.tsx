@@ -8,8 +8,8 @@ import { inSentence, useRooms } from "@/lib/room";
 import { ArIcon, CheckIcon, ChevronIcon, CrossIcon, CubeIcon, RoomIcon, RulerIcon } from "./icons";
 import { badgeLong } from "./TrustBadge";
 
-/** Shop card: a clean photo, then the name, the price and the width. No badge on the card: the size label
- *  lives on the product page, and screen readers hear it here as hidden text. */
+/** Shop card: a clean photo, then the name and the price. No badge or width on the card: the size lives on the
+ *  product page, and screen readers hear the width here as hidden text. */
 /** fit: the line for the buyer's saved gap, when they have one */
 function Card({ p, fit }: { p: ProductCard; fit: FitLine | null }) {
   const sized = p.badge && p.badge !== "stated" && p.size_mm ? Math.max(p.size_mm[0], p.size_mm[1]) : null;
@@ -27,10 +27,7 @@ function Card({ p, fit }: { p: ProductCard; fit: FitLine | null }) {
         <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-1.5 pt-0.5">
           <span className="num text-base font-extrabold text-price">{rm(p.price)}</span>
           {sized != null && (
-            <span className="num whitespace-nowrap text-[12.5px] font-semibold text-muted">
-              <span className="sr-only">Width {cm(sized)}. {badgeLong(p.badge!)}.{p.has_3d ? " Can be placed in your room at real size." : ""}</span>
-              <span aria-hidden="true">{cm(sized)} wide</span>
-            </span>
+            <span className="sr-only">Width {cm(sized)}. {badgeLong(p.badge!)}.{p.has_3d ? " Can be placed in your room at real size." : ""}</span>
           )}
         </div>
         {fit && (
@@ -45,9 +42,9 @@ function Card({ p, fit }: { p: ProductCard; fit: FitLine | null }) {
 
 function Hero() {
   const steps = [
-    { Icon: CubeIcon, title: "Turn it around", text: "Rotate and zoom the 3D model." },
-    { Icon: ArIcon, title: "Place it in your room", text: "At real size, with no app to install." },
-    { Icon: RulerIcon, title: "Know the real size", text: "Measured against the seller's size." },
+    { Icon: CubeIcon, title: "Rotate & Zoom", text: "Every angle, up close." },
+    { Icon: ArIcon, title: "Place it in your room", text: "Feel it in your own space." },
+    { Icon: RulerIcon, title: "Know the real size", text: "What you see is what arrives." },
   ];
   return (
     <section className="rounded-2xl bg-surface p-5 ring-1 ring-inset ring-card-line sm:p-6">

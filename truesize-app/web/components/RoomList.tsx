@@ -206,7 +206,7 @@ export default function RoomList() {
         <p className="mt-1 max-w-xl text-sm text-muted">
           {adding
             ? "Make a room first, and the product you picked goes straight onto its plan."
-            : "Save your room once, and every product in the shop shows whether it fits. Your rooms stay in this browser."}
+            : "Pick a room or draw your own, then shop knowing what fits."}
         </p>
       </div>
 

@@ -45,6 +45,29 @@ export function startDemoRun(pid: number) {
   save({ pid, photos: {}, built: false, turns: 0, offered: false, fixed: false, status: "draft", chat: [], events: [] });
 }
 
+/** The pitcher photos one click attaches: the four sides the recorded run was built from, plus the bottom. */
+const DEMO_PHOTOS: Record<string, string> = {
+  front: demo.photos.front, left: demo.photos.left, back: demo.photos.back, right: demo.photos.right, bottom: "photo_bottom.jpg",
+};
+
+/** True while demo mode answers for this listing, so its Photos step can offer "Attach demo photos". */
+export function isDemoRun(pid: number): boolean {
+  return on() && run()?.pid === pid;
+}
+
+/** Demo mode: attach all the pitcher photos at once, with no checks and no upload, so the pitch skips
+ *  adding them one by one. Returns false when demo mode does not answer for this listing. */
+export function attachDemoPhotos(pid: number): boolean {
+  const r = run();
+  if (!on() || !r || r.pid !== pid) return false;
+  for (const [view, file] of Object.entries(DEMO_PHOTOS)) r.photos[view] = BASE + file;
+  logEvent(r, "capture_copilot", "5 demo photos attached: front, left, back, right and bottom");
+  save(r);
+  return true;
+}
+
+const logEvent = (r: Run, agent: string, decision: string) => r.events.push({ agent, decision, at: now() });
+
 /** The recorded stage on show: the model as generated until it is turned to face like the photos. */
 function stage(r: Run): StageKey {
   if (r.turns % 4 !== V.turned.turns % 4) return "generated";
@@ -74,6 +97,7 @@ function overlay(base: Json, r: Run): Json {
     ...base, photos,
     missing: four ? [] : base.missing, can_generate: four || (base.can_generate as boolean),
     cover_url: r.photos.front ?? base.cover_url, rotate_steps: r.turns, agent_mode: "live",
+    worker_online: true,  // the recorded run stands in for the GPU worker, so no "generator is offline" warning
   };
   if (!r.built) return out;
   const key = stage(r), s = V[key];
@@ -147,7 +171,7 @@ async function answer(method: string, url: string, body?: unknown): Promise<unkn
   if (!m || Number(m[1]) !== r.pid) return null;
   const rest = m[2] ?? "";
   const product = async () => overlay(await real(`/api/seller/products/${r.pid}`), r);
-  const log = (agent: string, decision: string) => r.events.push({ agent, decision, at: now() });
+  const log = (agent: string, decision: string) => logEvent(r, agent, decision);
 
   if (method === "GET" && rest === "") return product();
 

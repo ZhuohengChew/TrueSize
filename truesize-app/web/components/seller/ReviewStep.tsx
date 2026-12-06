@@ -145,8 +145,7 @@ export default function ReviewStep() {
             <ModelStage key={m.glb_url} src={m.glb_url} iosSrc={m.usdz_url} alt={`3D model of ${p.title}`} names={["Length", "Width", "Height"]} checked={p.badge === "verified"} rulerOn />
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-muted">Is the front facing you when the model stops turning?</p>
-            <div className="flex gap-2">
+            <div role="group" aria-label="Turn the model so its front faces you" className="flex gap-2">
               <button onClick={() => act("turn", "orient", { steps: -1 })} disabled={!!busy} className="h-9 rounded-xl border border-line px-3 text-sm font-semibold hover:border-ink disabled:opacity-50">↺ Turn left</button>
               <button onClick={() => act("turn", "orient", { steps: 1 })} disabled={!!busy} className="h-9 rounded-xl border border-line px-3 text-sm font-semibold hover:border-ink disabled:opacity-50">Turn right ↻</button>
             </div>
@@ -156,9 +155,7 @@ export default function ReviewStep() {
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand text-lg font-bold text-white" aria-hidden>✦</span>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-bold text-brand">{scan ? "Scan not clean? Fix it with AI" : "Something wrong? Fix the model with AI"}</span>
-              <span className="block text-xs text-muted">{scan
-                ? "Say what to fix: a hole, a bit of the table, loose pieces, a rough patch. Codex can write a fix for anything else."
-                : "Tap the part, say what to change in your own words, paste a close-up photo. Opens in a full page."}</span>
+              <span className="block text-xs text-muted">Chat with our AI agent to fix it.</span>
             </span>
             <span aria-hidden className="text-xl text-brand">›</span>
           </Link>

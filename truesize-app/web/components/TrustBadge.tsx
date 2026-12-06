@@ -26,8 +26,16 @@ export const badgeLong = (badge: Badge) => STYLE[badge].long;
 
 /** A small tag, for lists (seller pages, badge sheet). */
 /** stamp: a verified tag lands once with the "Checked" stamp (globals.css) */
-export function BadgeTag({ badge, small, stamp }: { badge: Badge; small?: boolean; stamp?: boolean }) {
+/** iconOnly: just the icon in a round chip, for dense lists; the label shows on hover and screen readers hear it. */
+export function BadgeTag({ badge, small, stamp, iconOnly }: { badge: Badge; small?: boolean; stamp?: boolean; iconOnly?: boolean }) {
   const { label, cls, icon, Icon } = STYLE[badge];
+  if (iconOnly) {
+    return (
+      <span title={label} className={`inline-grid h-6 w-6 place-items-center rounded-full ${cls}`}>
+        <Icon size={13} strokeWidth={2.4} className={icon} aria-hidden="true" /><span className="sr-only">{label}</span>
+      </span>
+    );
+  }
   return (
     <span className={`inline-flex items-center gap-1 rounded-lg font-semibold ${cls} ${small ? "px-1.5 py-0.5 text-[11.5px]" : "px-2.5 py-1 text-[13px]"} ${stamp && badge === "verified" ? "stamp" : ""}`}>
       <Icon size={small ? 13 : 15} strokeWidth={2.4} className={icon} />{label}

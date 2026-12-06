@@ -407,9 +407,7 @@ export default function RoomView() {
               <StandardTag>Standard sizes</StandardTag>
             </div>
             <p className="mb-3 mt-0.5 text-[13px] text-muted">
-              Stand-ins to picture your room with, not products.{" "}
-              <span className="md:hidden">Tap one to add it to the plan.</span>
-              <span className="max-md:hidden">Drag one onto the plan, or click to add it.</span>
+              Mock furniture to recreate your room.
             </p>
             <FurnitureShelf key={shelfGroup} group={shelfGroup} onAdd={addFromShelf} onCarry={carryPiece} />
             <h3 className="mt-4 text-[14px] font-bold">In your room</h3>
